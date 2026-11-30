@@ -104,11 +104,11 @@ uv run wifi -n 32 -k 3 --seed 51 --radius 250 --algo greedy --gif greedy.gif -o 
 
 uv run wifi -n 28 -k 3 --seed 13 --radius 300 --algo local --gif local.gif -o local.png
 # Greedy + local search: 27/28 clients  sites [1, 10, 25]
-# wrote local.gif (2 frames)
+# wrote local.gif (3 frames)
 ```
 
-Local search is seeded with greedy's choices, so its frames replay the swaps greedy
-needed. `--algo exact` has no stepwise order, so `--gif` is refused there (exit code 2)
+Local search starts from greedy's own answer, so its first frame shows what greedy
+achieved and each later frame replays one accepted swap. `--algo exact` has no stepwise order, so `--gif` is refused there (exit code 2)
 while the PNG is still written.
 
 ## Demos: where the heuristics lose

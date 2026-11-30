@@ -117,12 +117,18 @@ def _greedy_frames(inst, greedy, plan: Plan) -> list[tuple[Plan, int | None, str
 
 
 def _local_frames(inst, greedy, swaps: list[dict], plan: Plan) -> list[tuple[Plan, int | None, str]]:
-    """Seed with greedy's choices, then one frame per accepted 1-swap."""
-    seed = greedy.chosen
+    """Starts on greedy's solution, then one frame per accepted 1-swap."""
     if not swaps:
-        return [(plan, None, f"Greedy + local search: no swap improved on greedy's {greedy.covered}")]
-    frames: list[tuple[Plan, int | None, str]] = []
-    current = list(seed)
+        title = f"Greedy + local search: no swap improved on greedy's {greedy.covered}"
+        return [(plan, None, title)]
+    frames: list[tuple[Plan, int | None, str]] = [
+        (
+            Plan(plan.label, list(greedy.chosen), greedy.covered, plan.color),
+            None,
+            f"Starting point: greedy's {greedy.covered} covered, before any swap",
+        )
+    ]
+    current = list(greedy.chosen)
     for i, swap in enumerate(swaps, start=1):
         current = [s for s in current if s != swap["out"]] + [swap["in"]]
         title = (

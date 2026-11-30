@@ -238,9 +238,16 @@ def test_local_frames_replay_the_swaps():
     g = greedy_solve(inst)
     local, local_covered, swaps = local_search_steps(inst)
     frames = _local_frames(inst, g, swaps, Plan("local", local, local_covered, (255, 186, 73)))
-    assert swaps and len(frames) == len(swaps)
+    assert swaps
+    # Frame 0 is greedy's own answer, with nothing marked as just changed.
+    start_plan, start_changed, start_title = frames[0]
+    assert sorted(start_plan.chosen) == sorted(g.chosen)
+    assert start_plan.covered == g.covered == 23
+    assert start_changed is None
+    assert "before any swap" in start_title
+    assert len(frames) == len(swaps) + 1
     current = list(g.chosen)
-    for swap, (plan, changed, _title) in zip(swaps, frames):
+    for swap, (plan, changed, _title) in zip(swaps, frames[1:]):
         current = [s for s in current if s != swap["out"]] + [swap["in"]]
         assert sorted(plan.chosen) == sorted(current)
         assert plan.covered == swap["after"] == coverage_of(inst, plan.chosen)
