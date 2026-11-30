@@ -13,8 +13,12 @@ from PIL import Image, ImageDraw, ImageFont
 from .types import Instance
 
 _PAD = 28
-_CAPTION_PX = 100
-_LEGEND_PX = 84
+#: Room on the right for site numbers that sit at the map's edge.
+_RIGHT_GUTTER = 72
+_CAPTION_PX = 200
+_LEGEND_PX = 168
+#: Line advance for the 60 px caption font.
+_LINE_PX = 70
 _GRID_STEP = 100
 
 #: Client colours: pale green where a chosen site covers it, dim blue where not.
@@ -80,12 +84,12 @@ def render_frame(
     `changed` is a site id to ring as the step that just happened, and `title` overrides
     the plan label line, so a frame can say "step 2 of 3" instead of a final total.
     """
-    map_px = width - 2 * _PAD
+    map_px = width - 2 * _PAD - _RIGHT_GUTTER
     height = _PAD + map_px + _CAPTION_PX + _LEGEND_PX + _PAD
     img = Image.new("RGB", (width, height), (18, 20, 24))
     draw = ImageDraw.Draw(img, "RGBA")
-    font = _font(30)
-    small = _font(20)
+    font = _font(60)
+    small = _font(40)
     scale = map_px / inst.world
 
     def px(x: float, y: float) -> tuple[float, float]:
@@ -95,15 +99,24 @@ def render_frame(
     chosen = set(plan.chosen)
     covered = covered_clients(inst, plan.chosen)
 
+    # Faint disc outlines keep the coverage radius legible without implying coverage.
+    for s in inst.sites:
+        x, y = px(s.x, s.y)
+        if s.id not in chosen:
+            r = inst.radius * scale
+            draw.ellipse([x - r, y - r, x + r, y + r], outline=(255, 255, 255, 20), width=1)
+
     for s in inst.sites:
         x, y = px(s.x, s.y)
         pick = s.id in chosen
+        if not pick:
+            continue
         r = inst.radius * scale
         draw.ellipse(
             [x - r, y - r, x + r, y + r],
-            fill=(*plan.color, 40) if pick else None,
-            outline=(*plan.color, 230) if pick else (255, 255, 255, 34),
-            width=3 if pick else 1,
+            fill=(*plan.color, 40),
+            outline=(*plan.color, 230),
+            width=3,
         )
         if s.id == changed:
             # A halo outside the coverage disc marks the site added on this step.
@@ -145,8 +158,8 @@ def render_gif(
 
 def _draw_clients(draw, inst: Instance, covered: bytearray, scale: float) -> None:
     """Pale dots for clients inside a chosen disc, dim ringed dots for the rest."""
-    r_in = 5.5
-    r_out = 5.0
+    r_in = 11.0
+    r_out = 10.0
     for i, (cx, cy) in enumerate(zip(inst.clients_x, inst.clients_y)):
         x = _PAD + cx * scale
         y = _PAD + cy * scale
@@ -164,25 +177,44 @@ def _draw_sites(
     for s in inst.sites:
         x, y = px(s.x, s.y)
         if s.id in chosen:
-            draw.ellipse([x - 9, y - 9, x + 9, y + 9], fill=PICKED_EDGE)
-            draw.ellipse([x - 7.5, y - 7.5, x + 7.5, y + 7.5], fill=plan.color)
-            _label(draw, s.id, x + 11, y - 10, font, halo=(11, 15, 20), ink=(240, 246, 250))
+            draw.ellipse([x - 18, y - 18, x + 18, y + 18], fill=PICKED_EDGE)
+            draw.ellipse([x - 15, y - 15, x + 15, y + 15], fill=plan.color)
+            _label(draw, s.id, x + 21, y - 18, _font(26), halo=(11, 15, 20), ink=(240, 246, 250))
         else:
-            draw.ellipse([x - 5.5, y - 5.5, x + 5.5, y + 5.5], fill=UNPICKED_FILL, outline=UNPICKED_EDGE)
-            _label(draw, s.id, x + 9, y - 9, font, halo=(18, 20, 24), ink=(150, 160, 174))
+            draw.ellipse([x - 11, y - 11, x + 11, y + 11], fill=UNPICKED_FILL, outline=UNPICKED_EDGE)
+            _label(draw, s.id, x + 17, y - 16, _font(20), halo=(18, 20, 24), ink=(150, 160, 174))
 
 
 def _draw_caption(
     draw, inst: Instance, plan: Plan, caption: str, font, small, map_px: int, title: str | None = None
 ) -> None:
     top = _PAD + map_px + 14
-    head = title or (
+    lines = _wrap(title or (
         f"{plan.label}: {plan.covered} of {inst.universe_size} reachable clients covered"
         f"  ·  k = {inst.k} of {inst.n} sites  ·  radius {inst.radius:g}  ·  seed {inst.seed}"
-    )
-    draw.text((_PAD, top), head, font=font, fill=(232, 236, 242))
+    ))
+    y = top
+    for line in lines:
+        draw.text((_PAD, y), line, font=font, fill=(232, 236, 242))
+        y += _LINE_PX
     if caption:
-        draw.text((_PAD, top + 42), caption, font=small, fill=(150, 156, 166))
+        draw.text((_PAD, y + 10), caption, font=small, fill=(150, 156, 166))
+
+
+def _wrap(line: str, limit: int = 52) -> list[str]:
+    """Splits a caption on its ' · ' separators so it fits the image width."""
+    out: list[str] = []
+    current = ""
+    for part in line.split("  ·  "):
+        candidate = part if not current else f"{current}  ·  {part}"
+        if len(candidate) > limit and current:
+            out.append(current)
+            current = part
+        else:
+            current = candidate
+    if current:
+        out.append(current)
+    return out
 
 
 def _draw_legend(draw, plan: Plan, font, map_px: int) -> None:
@@ -193,39 +225,40 @@ def _draw_legend(draw, plan: Plan, font, map_px: int) -> None:
     for row, group in enumerate((LEGEND[:per_row], LEGEND[per_row:])):
         x = _PAD
         for text, kind in group:
-            x = _legend_item(draw, x, y + row * 34, kind, text, plan, font) + 34
+            x = _legend_item(draw, x, y + row * 66, kind, text, plan, font) + 66
 
 
 def _legend_item(draw, x: float, y: float, kind: str, text: str, plan: Plan, font) -> float:
     """Draws one legend entry at (x, y) and returns the x of its right edge."""
     if kind == "site":
-        draw.ellipse([x, y - 7, x + 14, y + 7], fill=plan.color, outline=PICKED_EDGE, width=2)
-        x += 22
+        draw.ellipse([x, y - 13, x + 26, y + 13], fill=plan.color, outline=PICKED_EDGE, width=3)
+        x += 40
     elif kind == "unpicked":
-        draw.ellipse([x + 2, y - 5, x + 12, y + 5], fill=UNPICKED_FILL, outline=UNPICKED_EDGE)
-        x += 22
+        draw.ellipse([x + 4, y - 10, x + 24, y + 10], fill=UNPICKED_FILL, outline=UNPICKED_EDGE, width=2)
+        x += 40
     elif kind == "dot-covered":
-        draw.ellipse([x + 4, y - 4, x + 12, y + 4], fill=(*COVERED_CLIENT, 235))
-        x += 22
+        draw.ellipse([x + 7, y - 10, x + 27, y + 10], fill=(*COVERED_CLIENT, 235))
+        x += 40
     elif kind == "dot-uncovered":
-        draw.ellipse([x + 4, y - 4, x + 12, y + 4], fill=UNCOVERED_CLIENT, outline=UNCOVERED_RING, width=2)
-        x += 22
+        draw.ellipse([x + 7, y - 10, x + 27, y + 10], fill=UNCOVERED_CLIENT, outline=UNCOVERED_RING, width=3)
+        x += 40
     else:
-        draw.ellipse([x + 2, y - 4, x + 12, y + 4], fill=UNCOVERED_CLIENT, outline=UNCOVERED_RING)
-        x += 22
-    draw.text((x, y - 12), text, font=font, fill=(196, 202, 212))
+        draw.ellipse([x + 4, y - 10, x + 24, y + 10], fill=UNCOVERED_CLIENT, outline=UNCOVERED_RING)
+        x += 40
+    draw.text((x, y - 24), text, font=font, fill=(196, 202, 212))
     return x + draw.textlength(text, font=font)
 
 
 def _draw_grid(draw, inst: Instance, scale: float, px) -> None:
     """Faint sub-grid plus axis labels in world units."""
+    # Axis ticks stay small: at caption size they would collide with the site markers.
     small = _font(20)
     for v in range(0, int(inst.world) + 1, _GRID_STEP):
         x, y = px(v, v)
-        draw.line([(x, _PAD), (x, _PAD + inst.world * scale)], fill=(255, 255, 255, 14), width=1)
-        draw.line([(_PAD, y), (_PAD + inst.world * scale, y)], fill=(255, 255, 255, 14), width=1)
+        draw.line([(x, _PAD), (x, _PAD + inst.world * scale)], fill=(255, 255, 255, 40), width=2)
+        draw.line([(_PAD, y), (_PAD + inst.world * scale, y)], fill=(255, 255, 255, 40), width=2)
         if v % 200 == 0:
-            draw.text((x + 3, y + 3), str(v), font=small, fill=(110, 116, 126))
+            draw.text((_PAD - 24, y - 10), str(v), font=small, fill=(110, 116, 126))
 
 
 def _font(size: int):
