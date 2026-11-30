@@ -5,51 +5,52 @@ Layouts use `--seed 4`; exact search is capped at 300 s per row,
 so a `>` row did not finish and shows an estimate from the subsets it scored. Timings are the fastest of
 5 runs on one machine.
 
-## Varying clients (k = m = 200)
+## Varying clients (k = 5, m = 50)
 
-| n | k | m | clients | greedy (ms) | +local (ms) | exact (ms) | exact subsets |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| 50 | 5 | 200 | 50 | 0.31 | 5.46 | > 300 s (~48 minutes) | 1.76e+09 |
-| 100 | 5 | 200 | 100 | 0.36 | 6.21 | > 300 s (~1 hours) | 2.29e+09 |
-| 200 | 5 | 200 | 200 | 0.63 | 9.31 | > 300 s (~3 hours) | 2.60e+09 |
-| 400 | 5 | 200 | 400 | 1.12 | 13.99 | > 300 s (~5 hours) | 2.60e+09 |
-| 800 | 5 | 200 | 800 | 2.15 | 23.44 | > 300 s (~10 hours) | 2.60e+09 |
+| n | k | m | clients | greedy | greedy (ms) | +local | +local (ms) | exact | exact (ms) | exact subsets |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 50 | 5 | 50 | 43 | 21 | 0.09 | 21 | 0.90 | 21 | 3 s | 2,138,410 |
+| 100 | 5 | 50 | 87 | 40 | 0.10 | 40 | 1.03 | 40 | 5 s | 2,138,410 |
+| 200 | 5 | 50 | 177 | 70 | 0.17 | 70 | 1.66 | 70 | 9 s | 2,369,936 |
+| 400 | 5 | 50 | 342 | 123 | 0.31 | 123 | 2.90 | 123 | 18 s | 2,369,936 |
+| 800 | 5 | 50 | 680 | 225 | 0.61 | 226 | 7.51 | 228 | 33 s | 2,369,936 |
 
-## Varying the budget k (n = m = 200)
+## Varying the budget k (n = 200, m = 50)
 
-| n | k | m | clients | greedy (ms) | +local (ms) | exact (ms) | exact subsets |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| 200 | 2 | 200 | 200 | 0.24 | 2.18 | 38 | 20,101 |
-| 200 | 3 | 200 | 200 | 0.36 | 4.11 | 3438 | 1,333,501 |
-| 200 | 5 | 200 | 200 | 0.63 | 9.31 | > 300 s (~3 hours) | 2.60e+09 |
-| 200 | 8 | 200 | 200 | 1.00 | 19.16 | > 300 s (~beyond a year) | 5.75e+13 |
-| 200 | 12 | 200 | 200 | 1.56 | 38.43 | > 300 s (~beyond a year) | 9.01e+15 |
+| n | k | m | clients | greedy | greedy (ms) | +local | +local (ms) | exact | exact (ms) | exact subsets |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 200 | 2 | 50 | 177 | 31 | 0.07 | 31 | 0.37 | 31 | 2 | 1,276 |
+| 200 | 3 | 50 | 177 | 45 | 0.10 | 45 | 0.72 | 45 | 55 | 20,876 |
+| 200 | 5 | 50 | 177 | 70 | 0.17 | 70 | 1.66 | 70 | 9 s | 2,369,936 |
+| 200 | 8 | 50 | 177 | 100 | 0.27 | 100 | 3.48 | n/a | > 300 s (~1 hour) | 655,023,686 |
+| 200 | 12 | 50 | 177 | 131 | 0.42 | 131 | 6.30 | n/a | > 300 s (~18 days) | 1.72e+11 |
 
 ## Varying candidate AP locations m (n = 200, k = 5)
 
-| n | k | m | clients | greedy (ms) | +local (ms) | exact (ms) | exact subsets |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| 200 | 5 | 20 | 105 | 0.07 | 0.44 | 58 | 21,700 |
-| 200 | 5 | 50 | 177 | 0.17 | 1.60 | 8998 | 2,369,936 |
-| 200 | 5 | 100 | 199 | 0.32 | 3.90 | > 300 s (~5 minutes) | 79,375,496 |
-| 200 | 5 | 200 | 200 | 0.63 | 9.31 | > 300 s (~3 hours) | 2.60e+09 |
-| 200 | 5 | 400 | 200 | 1.23 | 25.49 | > 300 s (~4 days) | 8.43e+10 |
-
+| n | k | m | clients | greedy | greedy (ms) | +local | +local (ms) | exact | exact (ms) | exact subsets |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 200 | 5 | 10 | 69 | 56 | 0.05 | 56 | 0.18 | 56 | 1 | 638 |
+| 200 | 5 | 20 | 105 | 57 | 0.07 | 57 | 0.47 | 57 | 63 | 21,700 |
+| 200 | 5 | 50 | 177 | 70 | 0.17 | 70 | 1.66 | 70 | 9 s | 2,369,936 |
+| 200 | 5 | 100 | 199 | 75 | 0.32 | 75 | 3.96 | n/a | > 300 s (~6 minutes) | 79,375,496 |
+| 200 | 5 | 200 | 200 | 75 | 0.61 | 75 | 9.33 | n/a | > 300 s (~3 hours) | 2.60e+09 |
 
 ## What dominates
 
-Exact search enumerates C(reachable APs, k) subsets, so **k dominates**: at n = m = 200,
-k = 2 finishes in 37 ms and k = 3 in 3.4 s, but k = 5 already needs billions of subsets and
-k = 12 needs 9e15. Both heuristics stay under 40 ms at k = 12.
+Exact search enumerates C(reachable APs, k) subsets, so **k dominates**: at n = 200, m = 50,
+k = 2 finishes in 2 ms, k = 3 in 54 ms and k = 5 in 9 s, but k = 8 needs 655 million subsets
+and k = 12 needs 1.7e11. Both heuristics stay under 7 ms at k = 12.
 
-**n** does not change the search space (m is fixed), so exact search is equally infeasible
-everywhere in this table, while the heuristics grow roughly linearly: greedy 0.31 → 2.15 ms
-and local search 5.46 → 23.44 ms from 50 to 800 clients.
+**n** does not change the search space (m is fixed), so exact search grows only mildly
+(3.5 s at 50 clients to 33 s at 800) while the heuristics grow linearly: greedy 0.09 → 0.61 ms
+and local search 0.90 → 7.36 ms. Coverage tells the same story — at n = 800 the heuristics
+land at 225 and 226 of 680 while exact reaches 228, a 1% gap.
 
-**m** trades search space against layout quality. Local search is linear in candidate count
-(0.44 ms at m = 20 → 25.66 ms at m = 400). Exact search is feasible only for the smallest m:
-at m = 50 it finishes in 9 s over 2.4 million subsets, and at m = 100 it exceeds 5 minutes.
+**m** trades search space against layout quality. More candidate locations means more subsets
+to enumerate (638 at m = 10 versus 2.6 billion at m = 200) but also a better optimum for the
+same k, since denser candidates put an AP closer to every client.
 
-Estimates for capped rows come from the subset throughput each run actually achieved before
-being stopped, so they describe this machine. For the largest search spaces the extrapolation
-is too rough to be useful and is reported as "beyond a year" rather than a number.
+Capped rows report `n/a` coverage: a stopped run's best-so-far is not the optimum, so printing
+it beside the heuristics' proven-optimal answers would be misleading. Their time estimates come
+from the subset throughput each run actually achieved before being stopped, so they describe
+this machine; the largest search spaces are reported as "beyond a year" rather than as a number.

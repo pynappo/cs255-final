@@ -98,7 +98,8 @@ def human(ms: float) -> str:
     if ms >= day:
         return f"{ms / day:.0f} days"
     if ms >= 3.6e6:
-        return f"{ms / 3.6e6:.0f} hours"
+        hours = ms / 3.6e6
+        return "1 hour" if round(hours) == 1 else f"{hours:.0f} hours"
     if ms >= 60_000:
         return f"{ms / 60_000:.0f} minutes"
     if ms >= 1000:
@@ -119,7 +120,7 @@ def table(rows: list[dict], pred) -> str:
             exact_ms = f"> {EXACT_LIMIT_MS // 1000} s (~{human(eta)})"
             exact_cov = "n/a"
         else:
-            exact_ms = f"{r['t_exact']:.0f}"
+            exact_ms = f"{r['t_exact']:,.0f}" if r["t_exact"] < 1000 else human(r["t_exact"])
             exact_cov = str(r["exact"])
         work = f"{r['work']:,}" if r["work"] < 10**9 else f"{r['work']:.2e}"
         lines.append(
@@ -138,10 +139,10 @@ def main() -> int:
     print(f"Layouts use `--seed 4`; exact search is capped at {EXACT_LIMIT_MS // 1000} s per row,")
     print("so a `>` row did not finish and shows an estimate from the subsets it scored. Timings are the fastest of")
     print(f"{REPEATS} runs on one machine.\n")
-    print("## Varying clients (k = m = 200)\n")
-    print(table(rows, lambda n, k, m: k == 5 and m == 200))
-    print("\n## Varying the budget k (n = m = 200)\n")
-    print(table(rows, lambda n, k, m: n == 200 and m == 200))
+    print(f"## Varying clients (k = 5, m = {M})\n")
+    print(table(rows, lambda n, k, m: k == 5 and m == M))
+    print(f"\n## Varying the budget k (n = 200, m = {M})\n")
+    print(table(rows, lambda n, k, m: n == 200 and m == M))
     print("\n## Varying candidate AP locations m (n = 200, k = 5)\n")
     print(table(rows, lambda n, k, m: n == 200 and k == 5))
     print()
