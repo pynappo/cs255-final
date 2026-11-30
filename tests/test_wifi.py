@@ -526,4 +526,6 @@ def test_bench_humanises_durations():
     assert human(45) == "45 ms"
     assert human(2_500) == "2 s"
     assert human(90_000) == "2 minutes"
-    assert human(7.2e6) == "2.0 hours"
+    assert human(7.2e6) == "2 hours"
+    assert human(2.6e9) == "about a month or more"
+    assert human(9.0e15) == "beyond a year"

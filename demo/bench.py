@@ -83,8 +83,16 @@ SEP = "| --- | --- | --- | --- | --- | --- | --- | --- |"
 
 def human(ms: float) -> str:
     """Renders a millisecond count in a unit a reader can act on."""
+    day = 86_400_000
+    year = 365.25 * day
+    if ms >= year:
+        return "beyond a year"
+    if ms >= 30 * day:
+        return "about a month or more"
+    if ms >= day:
+        return f"{ms / day:.0f} days"
     if ms >= 3.6e6:
-        return f"{ms / 3.6e6:.1f} hours"
+        return f"{ms / 3.6e6:.0f} hours"
     if ms >= 60_000:
         return f"{ms / 60_000:.0f} minutes"
     if ms >= 1000:
