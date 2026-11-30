@@ -1,7 +1,7 @@
 """Layout generation and encoding into a maximum-k-coverage instance.
 
-Clients and candidate aps are placed on independent jittered lattices, then encoded
-so that every client reachable from some ap is numbered densely for the solvers.
+Clients and candidate APs are placed on independent jittered lattices, then encoded
+so that every client reachable from some AP is numbered densely for the solvers.
 """
 
 from __future__ import annotations
@@ -41,7 +41,8 @@ def generate_instance(
 ) -> Instance:
     """Produces a Wi-Fi layout and encodes it as a maximum-k-coverage instance.
 
-    `n` is the client count and `aps` the number of candidate AP locations `m`
+    `n` is the client count and the `aps` argument is the number of candidate AP
+    locations `m`
     (defaults to `n`). The AP lattice is ceil(sqrt(m)) square, one AP per cell.
     """
     client_count = max(1, int(n))
@@ -98,7 +99,7 @@ def encode_instance(
     radius: float,
     world: float = DEFAULT_WORLD,
 ) -> Instance:
-    """Compacts clients to the universe reachable from non-empty aps and builds CSR rows."""
+    """Compacts clients to the universe reachable from non-empty APs and builds CSR rows."""
     client_count = len(clients_x)
     ap_count = len(candidates)
     # APs that serve nobody are never worth choosing; keep their ids so aps[id] still
@@ -183,7 +184,7 @@ def greedy_facility_count(offset: list[int], aps_sorted: list[int], k: int) -> i
 
 
 def coverage_budget(inst: Instance) -> list[int]:
-    """Upper bound per budget t: each client takes min(1, t / aps in range)."""
+    """Upper bound per budget t: each client takes min(1, t / APs in range)."""
     radius_sq = inst.radius * inst.radius
     budget = [0] * (inst.k + 1)
     sx = [0.0] * len(inst.aps)
@@ -207,7 +208,7 @@ def coverage_budget(inst: Instance) -> list[int]:
 
 
 def lower_bound_coverage(inst: Instance) -> int:
-    """The best single ap is a guaranteed floor on the optimum."""
+    """The best single AP is a guaranteed floor on the optimum."""
     if inst.universe_size == 0:
         return 0
     best = max((len(s.clients) for s in inst.aps), default=0)

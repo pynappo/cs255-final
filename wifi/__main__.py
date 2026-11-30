@@ -66,8 +66,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument(
         "--gif-step-ms",
         type=int,
-        default=5000,
-        help="how long each GIF frame is shown (default: 5000)",
+        default=3000,
+        help="how long each GIF frame is shown (default: 3000)",
     )
     return p.parse_args(argv)
 
@@ -138,13 +138,13 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def _greedy_frames(inst, greedy, plan: Plan) -> list[tuple[Plan, int | None, str]]:
-    """One frame per greedy step: the aps chosen so far, with the newest ringed."""
+    """One frame per greedy step: the APs chosen so far, with the newest ringed."""
     frames: list[tuple[Plan, int | None, str]] = []
     so_far: list[int] = []
     for i, step in enumerate(greedy.steps, start=1):
         so_far.append(step.ap)
         covered = coverage_of(inst, so_far)
-        title = f"Greedy step {i} of {len(greedy.steps)}: ap {step.ap}, +{step.gain} clients → {covered} covered"
+        title = f"Greedy step {i} of {len(greedy.steps)}: AP {step.ap}, +{step.gain} clients → {covered} covered"
         frames.append((Plan(plan.label, list(so_far), covered, plan.color), step.ap, title))
     if not frames:
         frames.append((plan, None, plan.label))
@@ -167,7 +167,7 @@ def _local_frames(inst, greedy, swaps: list[dict], plan: Plan) -> list[tuple[Pla
     for i, swap in enumerate(swaps, start=1):
         current = [s for s in current if s != swap["out"]] + [swap["in"]]
         title = (
-            f"Local search swap {i} of {len(swaps)}: ap {swap['out']} → {swap['in']}, "
+            f"Local search swap {i} of {len(swaps)}: AP {swap['out']} → {swap['in']}, "
             f"{swap['before']} → {swap['after']} covered"
         )
         frames.append((Plan(plan.label, list(current), swap["after"], plan.color), swap["in"], title))
@@ -175,19 +175,19 @@ def _local_frames(inst, greedy, swaps: list[dict], plan: Plan) -> list[tuple[Pla
 
 
 def _exact_frames(inst, exact, hits: list[dict], plan: Plan) -> list[tuple[Plan, int | None, str]]:
-    """One frame per improving subset, starting from no aps chosen.
+    """One frame per improving subset, starting from no APs chosen.
 
     If the optimum was found before the last subset, a closing frame restates it with the
     running subset counter, so the gif does not end on a stale intermediate answer.
     """
     frames: list[tuple[Plan, int | None, str]] = [
-        (Plan(plan.label, [], 0, plan.color), None, f"No aps chosen, 0 covered (0/{exact.work} subsets)")
+        (Plan(plan.label, [], 0, plan.color), None, f"No APs chosen, 0 covered (0/{exact.work} subsets)")
     ]
     for hit in hits:
         n = len(hit["chosen"])
         title = (
             f"Exact search: {hit['index']}/{hit['total']} subsets"
-            f"  ·  new best {hit['covered']} covered with {n} ap{'s' if n != 1 else ''}"
+            f"  ·  new best {hit['covered']} covered with {n} AP{'s' if n != 1 else ''}"
         )
         frames.append((Plan(plan.label, hit["chosen"], hit["covered"], plan.color), None, title))
     last = hits[-1]["index"] if hits else 0

@@ -16,7 +16,7 @@ def test_instance_uses_both_lattices():
     inst = generate_instance(n=4, k=1, seed=4, radius=400)
     cx, cy = jittered_lattice(4, 1000.0, 4)
     sx, sy = jittered_lattice(4, 1000.0, 4 ^ SECOND_SEED)
-    # Only clients reachable from some ap survive encoding, so compare as point sets.
+    # Only clients reachable from some AP survive encoding, so compare as point sets.
     kept = set(zip(inst.clients_x, inst.clients_y))
     assert kept <= set(zip(cx, cy)) and kept
     assert [(s.x, s.y) for s in inst.aps] == list(zip(sx, sy))
@@ -147,14 +147,14 @@ def test_timed_out_exact_is_labelled_unproven():
 
 def test_aps_above_n_greedy_keeps_going():
     # More candidates than clients: every client ends up served, and greedy stops at the
-    # universe instead of raising on empty ap rows.
+    # universe instead of raising on empty AP rows.
     inst = generate_instance(n=37, k=5, seed=99, radius=300, aps=80)
     g = greedy_solve(inst)
     assert g.covered <= inst.universe_size
     if inst.universe_size == 0:
         return
     assert len(g.chosen) <= 5
-    # Every chosen ap must actually have contributed clients.
+    # Every chosen AP must actually have contributed clients.
     assert all(inst.aps[sid].clients for sid in g.chosen)
 
 
@@ -283,7 +283,7 @@ def test_gif_frames_last_five_seconds(tmp_path):
             img.seek(img.tell() + 1)
         except EOFError:
             break
-    assert durations and set(durations) == {5000}
+    assert durations and set(durations) == {3000}
 
 
 def test_gif_roundtrip(tmp_path):
@@ -380,7 +380,7 @@ def test_readme_comparison_table_numbers():
         e = exact_solve(inst)
         assert (g, l, e.covered) == (g_exp, l_exp, e_exp), (n, k, seed, radius)
         assert e.complete, (n, k, seed, radius)
-        # Ties mean equal coverage, not an identical ap set, so only counts are compared.
+        # Ties mean equal coverage, not an identical AP set, so only counts are compared.
         assert e.covered >= l >= g
 
 
@@ -414,3 +414,46 @@ def test_bench_reports_exact_only_when_complete():
     capped = measure(200, 12, 200)
     assert not capped["exact_complete"]
     assert capped["t_exact"] is None and capped["exact"] is None
+
+
+def _ap_strings_from_frames():
+    """Every caption and legend line the renderer can draw for a small layout."""
+    import re
+
+    from wifi.__main__ import _exact_frames, _greedy_frames, _local_frames
+    from wifi.greedy import local_search_steps
+    from wifi.render import LEGEND, Plan
+
+    inst = generate_instance(n=24, k=4, seed=4, radius=200)
+    greedy = greedy_solve(inst)
+    local, covered, swaps = local_search_steps(inst)
+    plan = Plan("x", local, covered, (0, 0, 0))
+    frames = _greedy_frames(inst, greedy, plan) + _local_frames(inst, greedy, swaps, plan)
+    hits = []
+    exact = exact_solve(inst, on_improvement=lambda i, t, p, c: hits.append(
+        {"index": i, "total": t, "chosen": list(p), "covered": c}))
+    frames += _exact_frames(inst, exact, hits, plan)
+    return [f[2] for f in frames] + [text for text, _kind in LEGEND]
+
+
+def test_ap_is_always_uppercase_in_rendered_text():
+    import re
+
+    for text in _ap_strings_from_frames():
+        # Any standalone 'ap'/'aps' (not part of another word) must be capitalised.
+        assert not re.search(r"(?<![A-Za-z])aps?(?![A-Za-z])", text), text
+
+
+def test_ap_is_uppercase_in_cli_output(capsys, tmp_path):
+    import re
+
+    from wifi.__main__ import main
+
+    for algo in ("greedy", "local", "exact"):
+        main(["-n", "24", "-k", "4", "--seed", "4", "--radius", "200", "--algo", algo,
+              "-o", str(tmp_path / f"{algo}.png")])
+    out = "\n".join(
+        line for line in capsys.readouterr().out.splitlines() if not line.startswith("wrote ")
+    )
+    assert "APs [" in out
+    assert not re.search(r"(?<![A-Za-z])aps?(?![A-Za-z])", out), out

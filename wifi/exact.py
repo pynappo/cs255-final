@@ -34,7 +34,7 @@ def exact_solve(
     time_limit_ms: float | None = None,
     on_improvement=None,
 ) -> ExactResult:
-    """Scores every k-subset of the non-empty aps and returns the best one.
+    """Scores every k-subset of the non-empty APs and returns the best one.
 
     Subsets are scored with the heuristics' own coverage routine. If `time_limit_ms`
     elapses the scan stops and the best subset so far is returned with

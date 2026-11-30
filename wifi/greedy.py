@@ -40,7 +40,7 @@ class CoverageSet:
 
 
 def coverage_of(inst: Instance, chosen) -> int:
-    """Clients covered by a set of ap ids."""
+    """Clients covered by a set of AP ids."""
     row_of = [-1] * inst.n
     for i, sid in enumerate(inst.non_empty):
         row_of[sid] = i
@@ -53,7 +53,7 @@ def coverage_of(inst: Instance, chosen) -> int:
 
 
 def greedy_solve(inst: Instance, k: int | None = None) -> GreedyResult:
-    """Repeatedly add the ap serving the most still-uncovered clients.
+    """Repeatedly add the AP serving the most still-uncovered clients.
 
     Matches the 1 - (1 - 1/k)^k >= 1 - 1/e guarantee and is optimal when k = 1.
     """
@@ -87,7 +87,7 @@ def greedy_solve(inst: Instance, k: int | None = None) -> GreedyResult:
 def local_search_solve(
     inst: Instance, k: int | None = None, start_from: list[int] | None = None
 ) -> tuple[list[int], int]:
-    """First-improvement 1-swap search from greedy; returns (ap ids, covered)."""
+    """First-improvement 1-swap search from greedy; returns (AP ids, covered, swaps)."""
     chosen, covered, _ = local_search_steps(inst, k, start_from)
     return chosen, covered
 
@@ -97,7 +97,7 @@ def local_search_steps(
 ) -> tuple[list[int], int, list[dict]]:
     """Same search, also returning every swap it made so a caller can replay it.
 
-    Each entry is ``{"out": ap id dropped, "in": ap id added, "before"/"after":
+    Each entry is ``{"out": AP id dropped, "in": AP id added, "before"/"after":
     covered counts}``. The starting selection is greedy's, so replaying means starting
     from ``greedy_solve(inst, k).chosen`` and applying each swap in order.
     """
