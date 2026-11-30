@@ -108,8 +108,18 @@ uv run wifi -n 28 -k 3 --seed 13 --radius 300 --algo local --gif local.gif -o lo
 ```
 
 Local search starts from greedy's own answer, so its first frame shows what greedy
-achieved and each later frame replays one accepted swap. `--algo exact` has no stepwise order, so `--gif` is refused there (exit code 2)
-while the PNG is still written.
+achieved and each later frame replays one accepted swap.
+
+Exact search animates too: the gif opens with no sites chosen, adds one frame for every
+subset that improves on the best so far (captioned with its position, e.g.
+`Exact search: 1355/12951 subsets`), and closes with a frame confirming the whole
+enumeration finished. An exact run cut short by `--exact-limit-ms` ends on an
+"unproven" frame instead.
+
+```sh
+uv run wifi -n 24 -k 4 --seed 4 --radius 200 --algo exact --gif exact.gif -o exact.png
+# wrote exact.gif (12 frames)
+```
 
 ## Demos: where the heuristics lose
 

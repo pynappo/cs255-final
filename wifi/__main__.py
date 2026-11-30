@@ -85,18 +85,23 @@ def main(argv: list[str] | None = None) -> int:
         plan = Plan("Greedy + local search", local, local_covered, _COLORS["local"])
         frames = _local_frames(inst, greedy, swaps, plan)
     else:
-        exact = exact_solve(inst, time_limit_ms=args.exact_limit_ms)
+        hits: list[dict] = []
+        hook = None
+        if args.gif:
+            def hook(index: int, total: int, picked: list[int], covered: int) -> None:
+                hits.append(
+                    {"index": index, "total": total, "chosen": list(picked), "covered": covered}
+                )
+        exact = exact_solve(inst, time_limit_ms=args.exact_limit_ms, on_improvement=hook)
         plan = Plan("Exact", exact.chosen, exact.covered, _COLORS["exact"])
         note = exact.label
+        frames = _exact_frames(inst, exact, hits, plan)
 
     render_png(inst, plan, args.out, caption=note)
     print(f"{plan.label}: {plan.covered}/{inst.universe_size} clients  sites {plan.chosen}")
     print(f"wrote {args.out}")
 
     if args.gif:
-        if args.algo == "exact":
-            print("--gif is only available for --algo greedy or local", file=sys.stderr)
-            return 2
         render_gif(inst, frames, args.gif, duration_ms=args.gif_step_ms)
         print(f"wrote {args.gif} ({len(frames)} frames)")
     return 0
@@ -136,6 +141,39 @@ def _local_frames(inst, greedy, swaps: list[dict], plan: Plan) -> list[tuple[Pla
             f"{swap['before']} → {swap['after']} covered"
         )
         frames.append((Plan(plan.label, list(current), swap["after"], plan.color), swap["in"], title))
+    return frames
+
+
+def _exact_frames(inst, exact, hits: list[dict], plan: Plan) -> list[tuple[Plan, int | None, str]]:
+    """One frame per improving subset, starting from no sites chosen.
+
+    If the optimum was found before the last subset, a closing frame restates it with the
+    running subset counter, so the gif does not end on a stale intermediate answer.
+    """
+    frames: list[tuple[Plan, int | None, str]] = [
+        (Plan(plan.label, [], 0, plan.color), None, f"No sites chosen, 0 covered (0/{exact.work} subsets)")
+    ]
+    for hit in hits:
+        n = len(hit["chosen"])
+        title = (
+            f"Exact search: {hit['index']}/{hit['total']} subsets"
+            f"  ·  new best {hit['covered']} covered with {n} site{'s' if n != 1 else ''}"
+        )
+        frames.append((Plan(plan.label, hit["chosen"], hit["covered"], plan.color), None, title))
+    last = hits[-1]["index"] if hits else 0
+    if not exact.complete:
+        title = (
+            f"Stopped after {exact.evaluated}/{exact.work} subsets"
+            f"  ·  best found {exact.covered} covered, not proven"
+        )
+    elif last < exact.work:
+        title = (
+            f"Finished: checked all {exact.work} subsets"
+            f"  ·  optimum {exact.covered} covered, found at subset {last}"
+        )
+    else:
+        title = f"Finished: checked all {exact.work} subsets  ·  optimum {exact.covered} covered"
+    frames.append((Plan(plan.label, list(exact.chosen), exact.covered, plan.color), None, title))
     return frames
 
 

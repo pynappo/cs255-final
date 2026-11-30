@@ -28,12 +28,21 @@ def combinations_up_to(n: int, k: int) -> int:
     return total
 
 
-def exact_solve(inst: Instance, k: int | None = None, time_limit_ms: float | None = None) -> ExactResult:
+def exact_solve(
+    inst: Instance,
+    k: int | None = None,
+    time_limit_ms: float | None = None,
+    on_improvement=None,
+) -> ExactResult:
     """Scores every k-subset of the non-empty sites and returns the best one.
 
     Subsets are scored with the heuristics' own coverage routine. If `time_limit_ms`
     elapses the scan stops and the best subset so far is returned with
     `complete=False` and `timed_out=True`.
+
+    `on_improvement(index, total, chosen, covered)` is called for each subset that beats
+    the best so far, where `index` is 1-based among scored subsets, so a caller can replay
+    the search.
     """
     started = time.perf_counter()
     sites = list(inst.non_empty)
@@ -67,6 +76,8 @@ def exact_solve(inst: Instance, k: int | None = None, time_limit_ms: float | Non
             value = score()
             if value > best:
                 best, best_set = value, picked.copy()
+                if on_improvement is not None:
+                    on_improvement(evaluated, work_total, picked, value)
             return
         if num_sites - start < target - len(picked):
             return
@@ -78,6 +89,8 @@ def exact_solve(inst: Instance, k: int | None = None, time_limit_ms: float | Non
                 return
 
     work = combinations_up_to(num_sites, target)
+    # Bound before the scan so the improvement callback can report its position.
+    work_total = work
     visit(0)
 
     if best < 0:

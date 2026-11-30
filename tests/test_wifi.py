@@ -276,10 +276,59 @@ def test_gif_roundtrip(tmp_path):
     assert png.exists()
 
 
-def test_gif_rejected_for_exact(tmp_path, capsys):
+def _exact_run(n, k, seed, radius):
+    """Runs exact search with the CLI's improvement hook and returns its inputs."""
+    from wifi.__main__ import _exact_frames  # noqa: F401
+    from wifi.render import Plan
+
+    inst = generate_instance(n=n, k=k, seed=seed, radius=radius)
+    hits: list[dict] = []
+
+    def hook(index, total, picked, covered):
+        hits.append({"index": index, "total": total, "chosen": list(picked), "covered": covered})
+
+    exact = exact_solve(inst, on_improvement=hook)
+    plan = Plan("Exact", exact.chosen, exact.covered, (120, 230, 140))
+    return inst, exact, hits, plan
+
+
+def test_exact_gif_frames_are_written(tmp_path):
     from wifi.__main__ import main
 
-    rc = main(["-n", "24", "-k", "4", "--seed", "4", "--algo", "exact", "--gif", str(tmp_path / "x.gif"), "-o", str(tmp_path / "x.png")])
-    assert rc == 2
-    assert "greedy or local" in capsys.readouterr().err
-    assert not (tmp_path / "x.gif").exists()
+    gif = tmp_path / "x.gif"
+    rc = main(["-n", "24", "-k", "4", "--seed", "4", "--radius", "200", "--algo", "exact",
+               "--gif", str(gif), "-o", str(tmp_path / "x.png")])
+    assert rc == 0
+    img = Image.open(gif)
+    assert img.format == "GIF"
+    count = 0
+    while True:
+        count += 1
+        try:
+            img.seek(img.tell() + 1)
+        except EOFError:
+            break
+    inst, exact, hits, _plan = _exact_run(24, 4, 4, 200)
+    assert count == len(hits) + 2
+
+
+def test_exact_frames_start_empty_and_end_with_completion():
+    from wifi.__main__ import _exact_frames
+
+    inst, exact, hits, plan = _exact_run(24, 4, 4, 200)
+    frames = _exact_frames(inst, exact, hits, plan)
+    assert len(frames) == len(hits) + 2  # empty start + improvements + completion
+    start_plan, start_changed, start_title = frames[0]
+    assert start_plan.chosen == [] and start_plan.covered == 0
+    assert start_changed is None
+    assert f"0/{exact.work}" in start_title
+    covered = [f[0].covered for f in frames]
+    assert covered[0] == 0 and covered == sorted(covered)
+    for hit, (_p, _c, title) in zip(hits, frames[1:]):
+        assert f"{hit['index']}/{hit['total']}" in title
+    # The optimum was not the final subset, so the last frame confirms completion.
+    assert hits[-1]["index"] < exact.work
+    last_title = frames[-1][2]
+    assert "Finished" in last_title and "checked all" in last_title
+    assert "found at subset" in last_title
+    assert frames[-1][0].covered == exact.covered == 15
