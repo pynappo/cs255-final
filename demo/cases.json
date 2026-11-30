@@ -1,0 +1,64 @@
+[
+  {
+    "n": 28,
+    "k": 3,
+    "seed": 13,
+    "radius": 300,
+    "universe": 28,
+    "greedy": 23,
+    "local": 27,
+    "exact": 27,
+    "local_sites": [
+      1,
+      10,
+      25
+    ],
+    "exact_sites": [
+      1,
+      10,
+      25
+    ]
+  },
+  {
+    "n": 28,
+    "k": 4,
+    "seed": 7,
+    "radius": 300,
+    "universe": 28,
+    "greedy": 25,
+    "local": 26,
+    "exact": 28,
+    "local_sites": [
+      0,
+      4,
+      9,
+      25
+    ],
+    "exact_sites": [
+      1,
+      11,
+      18,
+      21
+    ]
+  },
+  {
+    "n": 32,
+    "k": 3,
+    "seed": 51,
+    "radius": 250,
+    "universe": 32,
+    "greedy": 18,
+    "local": 19,
+    "exact": 21,
+    "local_sites": [
+      0,
+      10,
+      13
+    ],
+    "exact_sites": [
+      0,
+      16,
+      19
+    ]
+  }
+]

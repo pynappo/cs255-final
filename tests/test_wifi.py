@@ -1,0 +1,212 @@
+import json
+import os
+import sys
+from dataclasses import dataclass
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from wifi.exact import combinations_up_to, exact_solve  # noqa: E402
+from wifi.generate import SECOND_SEED, generate_instance, jittered_lattice  # noqa: E402
+from wifi.greedy import coverage_of, greedy_solve, local_search_solve  # noqa: E402
+from PIL import Image  # noqa: E402
+from wifi.render import COVERED_CLIENT, UNCOVERED_CLIENT, Plan, covered_clients, render_png  # noqa: E402
+
+
+def test_instance_uses_both_lattices():
+    inst = generate_instance(n=4, k=1, seed=4, radius=400)
+    cx, cy = jittered_lattice(4, 1000.0, 4)
+    sx, sy = jittered_lattice(4, 1000.0, 4 ^ SECOND_SEED)
+    # Only clients reachable from some site survive encoding, so compare as point sets.
+    kept = set(zip(inst.clients_x, inst.clients_y))
+    assert kept <= set(zip(cx, cy)) and kept
+    assert [(s.x, s.y) for s in inst.sites] == list(zip(sx, sy))
+
+
+@dataclass
+class _Case:
+    n: int
+    k: int
+    seed: int
+    radius: float
+    greedy: int
+    local: int
+    exact: int
+
+    @classmethod
+    def from_json(cls, row: dict) -> "_Case":
+        keys = {f for f in cls.__dataclass_fields__}
+        return cls(**{k: v for k, v in row.items() if k in keys})
+
+
+def _load_cases() -> list[_Case]:
+    """Demo cases pinned by demo/find_cases.py, cross-checked here."""
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "demo", "cases.json")
+    with open(path) as fh:
+        return [_Case.from_json(c) for c in json.load(fh)]
+
+
+def test_demo_cases_are_better_than_the_weaker_heuristic():
+    cases = _load_cases()
+    assert len(cases) >= 3
+    for c in cases:
+        inst = generate_instance(n=c.n, k=c.k, seed=c.seed, radius=c.radius)
+        greedy = greedy_solve(inst)
+        local, local_covered = local_search_solve(inst)
+        ex = exact_solve(inst)
+        assert greedy.covered == c.greedy, c
+        assert local_covered == c.local, c
+        assert ex.complete and ex.covered == c.exact, c
+        assert ex.covered >= local_covered >= greedy.covered, c
+    improvements = [c for c in cases if c.local > c.greedy]
+    gaps = [c for c in cases if c.exact > c.local]
+    assert improvements and gaps
+
+
+def test_local_search_beats_greedy_somewhere():
+    assert any(c.local > c.greedy for c in _load_cases())
+
+
+def test_exact_beats_heuristics_somewhere():
+    assert any(c.exact > c.local for c in _load_cases())
+
+
+def test_seed_changes_layout():
+    a = generate_instance(n=40, k=3, seed=1)
+    b = generate_instance(n=40, k=3, seed=2)
+    assert (a.clients_x, a.clients_y) != (b.clients_x, b.clients_y)
+
+
+def test_lattice_is_reproducible_from_seed():
+    a = jittered_lattice(25, 1000.0, 7)
+    b = jittered_lattice(25, 1000.0, 7)
+    c = jittered_lattice(25, 1000.0, 8)
+    assert a == b and a != c
+    xs, ys = a
+    assert all(0 <= x <= 1000 and 0 <= y <= 1000 for x, y in zip(xs, ys))
+
+
+def test_candidates_independent_of_clients():
+    inst = generate_instance(n=60, k=2, seed=9, radius=100)
+    # Independent lattices: no candidate sits at a client position by construction.
+    pairs = {(round(x, 6), round(y, 6)) for x, y in zip(inst.clients_x, inst.clients_y)}
+    assert all((round(s.x, 6), round(s.y, 6)) not in pairs for s in inst.sites)
+
+
+def test_selected_discs_contain_their_clients():
+    r = 150
+    inst = generate_instance(n=80, k=5, seed=3, radius=r)
+    for sid in greedy_solve(inst).chosen:
+        s = inst.sites[sid]
+        for c in s.clients:
+            d = ((inst.clients_x[c] - s.x) ** 2 + (inst.clients_y[c] - s.y) ** 2) ** 0.5
+            assert d <= r
+
+
+def test_unserved_clients_are_dropped():
+    inst = generate_instance(n=40, k=2, seed=5, radius=20)
+    assert inst.universe_size < 40
+    assert len(inst.clients_x) == inst.universe_size
+
+
+def test_k_is_capped_at_site_count():
+    assert generate_instance(n=10, k=99, seed=1).k == 10
+
+
+def test_exact_matches_brute_force_on_tiny_layout():
+    # On a layout this small the exact solver is a brute-force check of both heuristics.
+    inst = generate_instance(n=24, k=4, seed=4, radius=200)
+    ex = exact_solve(inst)
+    assert ex.complete and len(ex.chosen) == 4
+    assert coverage_of(inst, ex.chosen) == ex.covered
+    assert ex.covered >= local_search_solve(inst)[1] >= greedy_solve(inst).covered
+
+
+def test_greedy_respects_budget_and_scores_consistently():
+    inst = generate_instance(n=90, k=4, seed=11)
+    g = greedy_solve(inst)
+    assert len(g.chosen) <= 4
+    assert len(set(g.chosen)) == len(g.chosen)
+    assert coverage_of(inst, g.chosen) == g.covered
+    for step in g.steps:
+        assert step.gain > 0
+
+
+def test_never_better_than_budget_bound():
+    inst = generate_instance(n=100, k=5, seed=2)
+    assert greedy_solve(inst).covered <= inst.budget[inst.k]
+    assert inst.lower_bound <= exact_solve(inst, time_limit_ms=50).covered
+
+
+def test_timed_out_exact_is_labelled_unproven():
+    inst = generate_instance(n=200, k=6, seed=4)
+    assert combinations_up_to(200, 6) > 10**10
+    ex = exact_solve(inst, time_limit_ms=1)
+    assert ex.timed_out and not ex.complete
+    assert "not proven" in ex.label
+
+
+def test_sites_above_n_greedy_keeps_going():
+    # More candidates than clients: every client ends up served, and greedy stops at the
+    # universe instead of raising on empty site rows.
+    inst = generate_instance(n=37, k=5, seed=99, radius=300, sites=80)
+    g = greedy_solve(inst)
+    assert g.covered <= inst.universe_size
+    if inst.universe_size == 0:
+        return
+    assert len(g.chosen) <= 5
+    # Every chosen site must actually have contributed clients.
+    assert all(inst.sites[sid].clients for sid in g.chosen)
+
+
+def test_exact_never_worse_than_heuristics():
+    inst = generate_instance(n=90, k=3, seed=13, radius=200)
+    ex = exact_solve(inst)
+    assert ex.covered >= greedy_solve(inst).covered
+    assert ex.covered >= local_search_solve(inst)[1]
+
+
+def test_render_writes_png(tmp_path):
+    inst = generate_instance(n=50, k=3, seed=4, radius=200)
+    g = greedy_solve(inst)
+    out = tmp_path / "c.png"
+    render_png(inst, Plan("Greedy", g.chosen, g.covered, (64, 196, 255)), str(out))
+    assert out.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+def test_second_seed_is_pinned():
+    assert SECOND_SEED == 0x5BD1E995
+
+
+def test_render_marks_covered_and_uncovered_clients(tmp_path):
+    # A layout where the budget cannot reach every client, so both kinds of dot appear.
+    inst = generate_instance(n=32, k=3, seed=51, radius=250)
+    # Every client is reachable by some candidate, but the 3-site budget cannot serve
+    # them all, so both dot styles appear.
+    assert inst.universe_size == 32
+    g = greedy_solve(inst)
+    flags = covered_clients(inst, g.chosen)
+    covered = sum(flags)
+    assert covered == g.covered
+    assert 0 < covered < inst.universe_size
+    out = tmp_path / "c.png"
+    render_png(inst, Plan("Greedy", g.chosen, g.covered, (64, 196, 255)), str(out))
+    img = Image.open(out).convert("RGB")
+    colours = img.getcolors(maxcolors=1_000_000) or []
+    palette = {c for _, c in colours}
+    assert any(_close(c, COVERED_CLIENT) for c in palette)
+    assert any(_close(c, UNCOVERED_CLIENT) for c in palette)
+
+
+def test_uncovered_flag_matches_disc_geometry():
+    inst = generate_instance(n=40, k=2, seed=3, radius=150)
+    chosen = greedy_solve(inst).chosen
+    flags = covered_clients(inst, chosen)
+    for i, (cx, cy) in enumerate(zip(inst.clients_x, inst.clients_y)):
+        near = any(
+            (cx - inst.sites[s].x) ** 2 + (cy - inst.sites[s].y) ** 2 <= inst.radius**2 for s in chosen
+        )
+        assert bool(flags[i]) == near, i
+
+
+def _close(rgb, target, tol=12):
+    return all(abs(a - b) <= tol for a, b in zip(rgb, target))
