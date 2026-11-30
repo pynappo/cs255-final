@@ -138,7 +138,7 @@ def render_gif(
     inst: Instance,
     frames: list[tuple[Plan, int | None, str]],
     out: str,
-    duration_ms: int = 900,
+    duration_ms: int = 5000,
     width: int = 1600,
 ) -> str:
     """Writes an animated GIF; each entry is (plan, site to highlight, title line)."""

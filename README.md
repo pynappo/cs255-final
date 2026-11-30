@@ -28,7 +28,7 @@ uv run wifi -n N -k K [options] -o out.png
 | `--exact-limit-ms` | time budget for `--algo exact`; stops early and labels the run unproven |
 | `-o, --out` | output PNG path (default: `<algo>-n<n>k<k>seed<seed>r<radius>.png`) |
 | `--gif [PATH]` | also write an animated GIF; without PATH it takes the PNG's stem |
-| `--gif-step-ms` | how long each GIF frame is shown (default: `900`) |
+| `--gif-step-ms` | how long each GIF frame is shown (default: `5000`, i.e. 5 s) |
 
 ## Examples
 

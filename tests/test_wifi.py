@@ -269,6 +269,23 @@ def test_default_output_names(tmp_path, monkeypatch):
     assert (tmp_path / "mine.png").exists() and (tmp_path / "mine.gif").exists()
 
 
+def test_gif_frames_last_five_seconds(tmp_path):
+    from wifi.__main__ import main
+
+    gif = tmp_path / "a.gif"
+    assert main(["-n", "24", "-k", "4", "--seed", "4", "--radius", "200", "--algo", "local",
+                 "--gif", str(gif), "-o", str(tmp_path / "a.png")]) == 0
+    img = Image.open(gif)
+    durations = []
+    while True:
+        durations.append(img.info.get("duration"))
+        try:
+            img.seek(img.tell() + 1)
+        except EOFError:
+            break
+    assert durations and set(durations) == {5000}
+
+
 def test_gif_roundtrip(tmp_path):
     from wifi.__main__ import main
 

@@ -60,8 +60,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument(
         "--gif-step-ms",
         type=int,
-        default=900,
-        help="how long each GIF frame is shown (default: 900)",
+        default=5000,
+        help="how long each GIF frame is shown (default: 5000)",
     )
     return p.parse_args(argv)
 
