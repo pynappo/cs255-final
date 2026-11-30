@@ -345,3 +345,23 @@ def test_exact_frames_start_empty_and_end_with_completion():
     assert "Finished" in last_title and "checked all" in last_title
     assert "found at subset" in last_title
     assert frames[-1][0].covered == exact.covered == 15
+
+
+def test_readme_comparison_table_numbers():
+    # The README's algorithm-comparison table; these must stay in sync with it.
+    table = [
+        (28, 4, 7, 300, 25, 26, 28),
+        (32, 3, 51, 250, 18, 19, 21),
+        (28, 3, 13, 300, 23, 27, 27),
+        (24, 4, 4, 200, 15, 15, 15),
+        (100, 3, 4, 240, 56, 56, 56),
+    ]
+    for n, k, seed, radius, g_exp, l_exp, e_exp in table:
+        inst = generate_instance(n=n, k=k, seed=seed, radius=radius)
+        g = greedy_solve(inst).covered
+        _local_sites, l = local_search_solve(inst)
+        e = exact_solve(inst)
+        assert (g, l, e.covered) == (g_exp, l_exp, e_exp), (n, k, seed, radius)
+        assert e.complete, (n, k, seed, radius)
+        # Ties mean equal coverage, not an identical site set, so only counts are compared.
+        assert e.covered >= l >= g

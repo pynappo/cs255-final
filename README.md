@@ -48,7 +48,7 @@ uv run wifi -n 80 -k 4 --seed 20 --radius 270 --algo local -o local.png
 # Greedy + local search: 66/80 clients  sites [13, 28, 52, 66]
 ```
 
-Exact search, which beats both heuristics by 3 clients:
+Exact search on the layout where greedy also happens to be optimal:
 
 ```sh
 uv run wifi -n 100 -k 3 --seed 4 --radius 240 --algo exact -o exact.png
@@ -119,6 +119,31 @@ uv run wifi -n 24 -k 4 --seed 4 --radius 200 --algo exact --gif exact.gif -o exa
   best so far (captioned with its position, e.g. `Exact search: 1355/12951 subsets`),
   and closes with a frame confirming the enumeration finished. A run cut short by
   `--exact-limit-ms` ends on an "unproven" frame instead.
+
+## Algorithm comparison
+
+| Problem | Coverage | | | Runtime (ms) | Improvement | |
+| --- | --- | --- | --- | --- | --- | --- |
+| `-n 28 -k 4 --seed 7 --radius 300` | greedy **25** | local **26** | exact **28** | greedy 0.08 / local 0.81 / exact 63.4 | +4.0% | +7.7% |
+| `-n 32 -k 3 --seed 51 --radius 250` | greedy **18** | local **19** | exact **21** | greedy 0.06 / local 0.30 / exact 10.1 | +5.6% | +10.5% |
+| `-n 28 -k 3 --seed 13 --radius 300` | greedy **23** | local **27** | exact **27** | greedy 0.06 / local 0.43 / exact 8.5 | +17.4% | +0.0% |
+| `-n 24 -k 4 --seed 4 --radius 200` | greedy **15** | local **15** | exact **15** | greedy 0.05 / local 0.26 / exact 18.2 | +0.0% | +0.0% |
+| `-n 100 -k 3 --seed 4 --radius 240` | greedy **56** | local **56** | exact **56** | greedy 0.35 / local 2.45 / exact 705.1 | +0.0% | +0.0% |
+
+"Improvement" columns are greedy → greedy + local and greedy + local → exact, both based
+on clients covered. Every command takes `uv run wifi <parameters> --algo greedy|local|exact`.
+
+| Exact-search cost | | |
+| --- | --- | --- |
+| `-n 28 -k 4 --seed 7 --radius 300` | 24,158 subsets | 63.4 ms |
+| `-n 32 -k 3 --seed 51 --radius 250` | 5,489 subsets | 10.1 ms |
+| `-n 28 -k 3 --seed 13 --radius 300` | 3,683 subsets | 8.5 ms |
+| `-n 24 -k 4 --seed 4 --radius 200` | 12,951 subsets | 18.2 ms |
+| `-n 100 -k 3 --seed 4 --radius 240` | 166,751 subsets | 705.1 ms |
+
+Exact search enumerates every k-subset, so its cost grows with C(sites, k); the heuristics
+are near-linear in the number of sites. On `-n 200 -k 6` that enumeration is 85 billion
+subsets, which is why `--exact-limit-ms` exists.
 
 ## Demos: where the heuristics lose
 
