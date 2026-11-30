@@ -6,16 +6,16 @@ from dataclasses import dataclass
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from wifi.exact import combinations_up_to, exact_solve  # noqa: E402
-from wifi.generate import SECOND_SEED, generate_instance, jittered_lattice  # noqa: E402
+from wifi.generate import SECOND_SEED, generate_instance, scatter  # noqa: E402
 from wifi.greedy import coverage_of, greedy_solve, local_search_solve  # noqa: E402
 from PIL import Image  # noqa: E402
 from wifi.render import COVERED_CLIENT, UNCOVERED_CLIENT, Plan, covered_clients, render_png  # noqa: E402
 
 
-def test_instance_uses_both_lattices():
+def test_instance_samples_both_point_sets_independently():
     inst = generate_instance(n=4, k=1, seed=4, radius=400)
-    cx, cy = jittered_lattice(4, 1000.0, 4)
-    sx, sy = jittered_lattice(4, 1000.0, 4 ^ SECOND_SEED)
+    cx, cy = scatter(4, 1000.0, 4)
+    sx, sy = scatter(4, 1000.0, 4 ^ SECOND_SEED)
     # Only clients reachable from some AP survive encoding, so compare as point sets.
     kept = set(zip(inst.clients_x, inst.clients_y))
     assert kept <= set(zip(cx, cy)) and kept
@@ -76,10 +76,10 @@ def test_seed_changes_layout():
     assert (a.clients_x, a.clients_y) != (b.clients_x, b.clients_y)
 
 
-def test_lattice_is_reproducible_from_seed():
-    a = jittered_lattice(25, 1000.0, 7)
-    b = jittered_lattice(25, 1000.0, 7)
-    c = jittered_lattice(25, 1000.0, 8)
+def test_scatter_is_reproducible_from_seed():
+    a = scatter(25, 1000.0, 7)
+    b = scatter(25, 1000.0, 7)
+    c = scatter(25, 1000.0, 8)
     assert a == b and a != c
     xs, ys = a
     assert all(0 <= x <= 1000 and 0 <= y <= 1000 for x, y in zip(xs, ys))
@@ -235,7 +235,7 @@ def test_local_frames_replay_the_swaps():
     from wifi.render import Plan
 
     # A layout local search actually improves on, so there are swaps to replay.
-    inst = generate_instance(n=24, k=4, seed=49, radius=300)
+    inst = generate_instance(n=24, k=3, seed=38, radius=300)
     g = greedy_solve(inst)
     local, local_covered, swaps = local_search_steps(inst)
     frames = _local_frames(inst, g, swaps, Plan("local", local, local_covered, (255, 186, 73)))
@@ -243,7 +243,7 @@ def test_local_frames_replay_the_swaps():
     # Frame 0 is greedy's own answer, with nothing marked as just changed.
     start_plan, start_changed, start_title = frames[0]
     assert sorted(start_plan.chosen) == sorted(g.chosen)
-    assert start_plan.covered == g.covered == 20
+    assert start_plan.covered == g.covered == 19
     assert start_changed is None
     assert start_title == f"Starting point: {g.covered} covered (by initial greedy solution)"
     assert len(frames) == len(swaps) + 1
@@ -254,7 +254,7 @@ def test_local_frames_replay_the_swaps():
         assert plan.covered == swap["after"] == coverage_of(inst, plan.chosen)
         assert changed == swap["in"]
     assert sorted(frames[-1][0].chosen) == sorted(local)
-    assert frames[-1][0].covered == local_covered == 24
+    assert frames[-1][0].covered == local_covered == 23
 
 
 def test_default_output_names(tmp_path, monkeypatch):
@@ -368,11 +368,11 @@ def test_exact_frames_start_empty_and_end_with_completion():
 def test_readme_comparison_table_numbers():
     # The README's algorithm-comparison table; these must stay in sync with it.
     table = [
-        (48, 3, 59, 300, 33, 35, 39),
-        (44, 4, 41, 300, 37, 38, 42),
-        (24, 4, 49, 300, 20, 24, 24),
-        (28, 4, 7, 300, 24, 26, 26),
-        (100, 3, 4, 240, 56, 56, 56),
+        (40, 4, 1, 300, 34, 36, 39),
+        (44, 3, 1, 300, 33, 34, 37),
+        (24, 3, 38, 300, 19, 23, 23),
+        (28, 4, 7, 300, 26, 28, 28),
+        (100, 3, 4, 240, 67, 67, 67),
     ]
     for n, k, seed, radius, g_exp, l_exp, e_exp in table:
         inst = generate_instance(n=n, k=k, seed=seed, radius=radius)

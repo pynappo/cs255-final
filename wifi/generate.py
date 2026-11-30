@@ -1,6 +1,6 @@
 """Layout generation and encoding into a maximum-k-coverage instance.
 
-Clients and candidate APs are placed on independent jittered lattices, then encoded
+Clients and candidate APs are placed by independent seeded random sampling, then encoded
 so that every client reachable from some AP is numbered densely for the solvers.
 """
 
@@ -14,47 +14,31 @@ from .types import AP, Instance
 
 DEFAULT_WORLD = 1000.0
 DEFAULT_RADIUS = 125.0
-#: Xor'd into the layout seed so candidates get a lattice independent of the clients'.
+#: Xor'd into the layout seed so candidates are sampled independently of clients.
 SECOND_SEED = 0x5BD1E995
 
 
-def lattice_shape(size: int) -> tuple[int, int]:
-    """Rows and columns for a lattice of `size` cells, biased to square cells.
+def scatter(size: int, world: float, seed: int) -> tuple[list[float], list[float]]:
+    """Uniformly random points from a seeded dart throw; two draws never coincide.
 
-    A square lattice of ceil(sqrt(size)) wastes up to 2*sqrt(size) cells, and because
-    cells fill top to bottom those wasted cells leave the bottom of the map empty. Shaping
-    the rectangle to the count fills the map instead. Among shapes that waste no cells the
-    one with cells closest to square wins; when no such shape exists, the shape wasting the
-    fewest cells wins (so primes may end up as a single row rather than a ragged grid).
+    Positions carry no minimum spacing requirement, so plain uniform sampling covers the
+    map evenly in expectation, with no cells to waste or leave empty.
+    `world` is the side of the square map: both coordinates lie in [0, world].
     """
-    best = None
-    for rows in range(1, size + 1):
-        cols = math.ceil(size / rows)
-        # Skip shapes whose cells are far from square (a single row has no vertical jitter).
-        if max(rows, cols) > 3 * min(rows, cols):
-            continue
-        waste = rows * cols - size
-        aspect = rows / cols  # cell height / width on a square map
-        score = (waste, abs(math.log(aspect)))
-        if best is None or score < best[0]:
-            best = (score, rows, cols)
-    if best is None:
-        return 1, size
-    _score, rows, cols = best
-    return rows, cols
-
-
-def jittered_lattice(size: int, world: float, seed: int) -> tuple[list[float], list[float]]:
-    """One point per cell of a rows x cols lattice, jittered inside its cell."""
     rng = random.Random(seed)
-    rows, cols = lattice_shape(size)
-    step_x = world / cols
-    step_y = world / rows
+    seen: set[tuple[float, float]] = set()
     xs = [0.0] * size
     ys = [0.0] * size
     for i in range(size):
-        xs[i] = (i % cols) * step_x + rng.random() * step_x
-        ys[i] = (i // cols) * step_y + rng.random() * step_y
+        while True:
+            x = rng.random() * world
+            y = rng.random() * world
+            # Floats never repeat in practice, but keep distinct positions guaranteed.
+            if (x, y) not in seen:
+                seen.add((x, y))
+                break
+        xs[i] = x
+        ys[i] = y
     return xs, ys
 
 
@@ -70,12 +54,12 @@ def generate_instance(
 
     `n` is the client count and the `aps` argument is the number of candidate AP
     locations `m`
-    (defaults to `n`). The AP lattice is ceil(sqrt(m)) square, one AP per cell.
+    (defaults to `n`).
     """
     client_count = max(1, int(n))
     ap_count = max(1, int(n if aps is None else aps))
-    clients_x, clients_y = jittered_lattice(client_count, world, seed)
-    cand_x, cand_y = jittered_lattice(ap_count, world, seed ^ SECOND_SEED)
+    clients_x, clients_y = scatter(client_count, world, seed)
+    cand_x, cand_y = scatter(ap_count, world, seed ^ SECOND_SEED)
 
     r2 = radius * radius
     served = [False] * client_count

@@ -1,68 +1,66 @@
 [
   {
     "n": 24,
-    "k": 4,
-    "seed": 49,
+    "k": 3,
+    "seed": 38,
     "radius": 300,
     "universe": 24,
-    "greedy": 20,
-    "local": 24,
-    "exact": 24,
+    "greedy": 19,
+    "local": 23,
+    "exact": 23,
     "local_aps": [
-      2,
       4,
-      17,
+      6,
       19
     ],
     "exact_aps": [
-      2,
       4,
-      17,
+      6,
       19
     ],
     "kind": "improvement"
   },
   {
-    "n": 44,
+    "n": 40,
     "k": 4,
-    "seed": 41,
+    "seed": 1,
     "radius": 300,
-    "universe": 44,
-    "greedy": 37,
-    "local": 38,
-    "exact": 42,
+    "universe": 40,
+    "greedy": 34,
+    "local": 36,
+    "exact": 39,
     "local_aps": [
-      7,
-      11,
-      26,
-      40
+      6,
+      10,
+      19,
+      38
     ],
     "exact_aps": [
-      14,
-      19,
-      23,
-      40
+      6,
+      11,
+      17,
+      24
     ],
     "kind": "gap"
   },
   {
-    "n": 48,
+    "n": 44,
     "k": 3,
-    "seed": 59,
+    "seed": 1,
     "radius": 300,
-    "universe": 48,
+    "universe": 44,
     "greedy": 33,
-    "local": 35,
-    "exact": 39,
+    "local": 34,
+    "exact": 37,
     "local_aps": [
-      10,
-      18,
-      33
+      0,
+      9,
+      17
     ],
     "exact_aps": [
-      10,
-      25,
-      40
+      6,
+      11,
+      20
     ],
     "kind": "gap"
   }
