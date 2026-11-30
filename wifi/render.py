@@ -16,7 +16,7 @@ _PAD = 28
 #: Room on the right for site numbers that sit at the map's edge.
 _RIGHT_GUTTER = 72
 _CAPTION_PX = 200
-_LEGEND_PX = 168
+_LEGEND_PX = 260
 #: Line advance for the 60 px caption font.
 _LINE_PX = 70
 _GRID_STEP = 100
@@ -225,34 +225,34 @@ def _wrap(line: str, limit: int = 52) -> list[str]:
 
 
 def _draw_legend(draw, plan: Plan, font, map_px: int) -> None:
-    """Key for the four marker styles, laid out left to right under the caption."""
-    y = _PAD + map_px + _CAPTION_PX + 2
-    # Two pairs rather than one long row, so a 15 px font stays legible.
+    """Key for the four marker styles, laid out two per row under the caption."""
+    y = _PAD + map_px + _CAPTION_PX + 14
+    legend_font = _font(56)
     per_row = (len(LEGEND) + 1) // 2
     for row, group in enumerate((LEGEND[:per_row], LEGEND[per_row:])):
         x = _PAD
         for text, kind in group:
-            x = _legend_item(draw, x, y + row * 66, kind, text, plan, font) + 66
+            x = _legend_item(draw, x, y + row * 92, kind, text, plan, legend_font) + 92
 
 
 def _legend_item(draw, x: float, y: float, kind: str, text: str, plan: Plan, font) -> float:
     """Draws one legend entry at (x, y) and returns the x of its right edge."""
     if kind == "site":
-        draw.ellipse([x, y - 13, x + 26, y + 13], fill=plan.color, outline=PICKED_EDGE, width=3)
-        x += 40
+        draw.ellipse([x, y - 18, x + 36, y + 18], fill=plan.color, outline=PICKED_EDGE, width=4)
+        x += 52
     elif kind == "unpicked":
-        draw.ellipse([x + 4, y - 10, x + 24, y + 10], fill=UNPICKED_FILL, outline=UNPICKED_EDGE, width=2)
-        x += 40
+        draw.ellipse([x + 6, y - 14, x + 34, y + 14], fill=UNPICKED_FILL, outline=UNPICKED_EDGE, width=3)
+        x += 52
     elif kind == "dot-covered":
-        draw.polygon(_diamond(x + 17, y, 10), fill=(*COVERED_CLIENT, 235))
-        x += 40
+        draw.polygon(_diamond(x + 24, y, 14), fill=(*COVERED_CLIENT, 235))
+        x += 52
     elif kind == "dot-uncovered":
-        draw.polygon(_diamond(x + 17, y, 10), fill=UNCOVERED_CLIENT, outline=UNCOVERED_RING)
-        x += 40
+        draw.polygon(_diamond(x + 24, y, 14), fill=UNCOVERED_CLIENT, outline=UNCOVERED_RING)
+        x += 52
     else:
-        draw.ellipse([x + 4, y - 10, x + 24, y + 10], fill=UNCOVERED_CLIENT, outline=UNCOVERED_RING)
-        x += 40
-    draw.text((x, y - 24), text, font=font, fill=(196, 202, 212))
+        draw.ellipse([x + 6, y - 14, x + 34, y + 14], fill=UNCOVERED_CLIENT, outline=UNCOVERED_RING)
+        x += 52
+    draw.text((x, y - 34), text, font=font, fill=(196, 202, 212))
     return x + draw.textlength(text, font=font)
 
 
