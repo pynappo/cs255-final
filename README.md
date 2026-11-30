@@ -147,52 +147,8 @@ subsets, which is why `--exact-limit-ms` exists.
 
 ## Runtime comparison
 
-`uv run python demo/bench.py` regenerates this. Layouts use `--seed 4`; exact search is
-capped at 3 s per row, so `> 3000` means it did not finish. Timings are the fastest of
-five runs on one machine.
-
-Baseline is `n = 200, k = 5, m = 200`; each table moves one axis.
-
-Clients (k = m = 200):
-
-| n | k | m | clients | greedy (ms) | +local (ms) | exact (ms) | exact subsets |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| 50 | 5 | 200 | 50 | 0.32 | 5.76 | > 3000 | 1.86e+09 |
-| 100 | 5 | 200 | 98 | 0.38 | 6.22 | > 3000 | 2.60e+09 |
-| 200 | 5 | 200 | 200 | 0.71 | 9.47 | > 3000 | 2.60e+09 |
-| 400 | 5 | 200 | 389 | 1.16 | 13.08 | > 3000 | 2.60e+09 |
-| 800 | 5 | 200 | 798 | 2.29 | 22.77 | > 3000 | 2.60e+09 |
-
-Budget k (n = m = 200):
-
-| n | k | m | clients | greedy (ms) | +local (ms) | exact (ms) | exact subsets |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| 200 | 2 | 200 | 200 | 0.27 | 2.19 | 42 | 20,101 |
-| 200 | 3 | 200 | 200 | 0.41 | 4.06 | > 3000 | 1,333,501 |
-| 200 | 5 | 200 | 200 | 0.71 | 9.47 | > 3000 | 2.60e+09 |
-| 200 | 8 | 200 | 200 | 1.13 | 20.25 | > 3000 | 5.75e+13 |
-| 200 | 12 | 200 | 200 | 1.73 | 39.23 | > 3000 | 9.01e+15 |
-
-Candidate AP locations m (n = 200, k = 5):
-
-| n | k | m | clients | greedy (ms) | +local (ms) | exact (ms) | exact subsets |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| 200 | 5 | 20 | 156 | 0.07 | 0.49 | 67 | 21,700 |
-| 200 | 5 | 50 | 188 | 0.17 | 1.58 | > 3000 | 2,369,936 |
-| 200 | 5 | 100 | 200 | 0.31 | 3.40 | > 3000 | 64,593,561 |
-| 200 | 5 | 200 | 200 | 0.71 | 9.47 | > 3000 | 2.60e+09 |
-| 200 | 5 | 400 | 200 | 1.26 | 24.49 | > 3000 | 7.62e+10 |
-
-Exact search enumerates C(reachable APs, k) subsets, so k dominates: going from k = 2 to
-k = 3 turns 20 thousand subsets into 1.3 million, and k = 12 is 9e15. The heuristics grow
-far more gently, and local search's cost tracks the number of swaps it takes rather than
-the search space. Raising m beyond n keeps the heuristics linear (more candidates to scan)
-while adding nothing to the client universe, and once every client is reachable the extra
-locations only add candidate pairs for the local search to try.
-
-Two rows are worth reading together: `m = 200` and `m = 400` both hold coverage at 200
-clients, but m = 400 costs local search 3x more for slightly worse coverage, because denser
-candidate spacing puts more sites in contention.
+Measured costs as n, k and m change, plus what dominates each solver: see
+[`bench/runtime.md`](bench/runtime.md). Regenerate with `uv run python demo/bench.py`.
 
 ## Demos: where the heuristics lose
 
