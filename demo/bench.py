@@ -81,10 +81,10 @@ def measure(n: int, k: int, m: int) -> dict:
 
 
 HEADER = (
-    "| n | k | m | clients | greedy | greedy (ms) | +local | +local (ms) "
+    "| n | k | m | greedy | greedy (ms) | +local | +local (ms) "
     "| exact | exact (ms) | exact subsets |"
 )
-SEP = "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"
+SEP = "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"
 
 
 def human(ms: float) -> str:
@@ -124,7 +124,7 @@ def table(rows: list[dict], pred) -> str:
             exact_cov = str(r["exact"])
         work = f"{r['work']:,}" if r["work"] < 10**9 else f"{r['work']:.2e}"
         lines.append(
-            f"| {r['n']} | {r['k']} | {r['m']} | {r['universe']} "
+            f"| {r['n']} | {r['k']} | {r['m']} "
             f"| {r['greedy']} | {r['t_greedy']:.2f} "
             f"| {r['local']} | {r['t_local']:.2f} "
             f"| {exact_cov} | {exact_ms} | {work} |"
