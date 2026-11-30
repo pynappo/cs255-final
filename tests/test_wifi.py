@@ -244,7 +244,7 @@ def test_local_frames_replay_the_swaps():
     assert sorted(start_plan.chosen) == sorted(g.chosen)
     assert start_plan.covered == g.covered == 23
     assert start_changed is None
-    assert "before any swap" in start_title
+    assert start_title == f"Starting point: {g.covered} covered (by initial greedy solution)"
     assert len(frames) == len(swaps) + 1
     current = list(g.chosen)
     for swap, (plan, changed, _title) in zip(swaps, frames[1:]):

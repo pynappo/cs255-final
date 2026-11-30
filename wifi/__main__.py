@@ -125,7 +125,7 @@ def _local_frames(inst, greedy, swaps: list[dict], plan: Plan) -> list[tuple[Pla
         (
             Plan(plan.label, list(greedy.chosen), greedy.covered, plan.color),
             None,
-            f"Starting point: greedy's {greedy.covered} covered, before any swap",
+            f"Starting point: {greedy.covered} covered (by initial greedy solution)",
         )
     ]
     current = list(greedy.chosen)
