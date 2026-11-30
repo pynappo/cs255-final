@@ -24,14 +24,17 @@ EXACT_LIMIT_MS = 300_000
 REPEATS = 5
 
 # (n, k, m) triples: vary each axis in turn from a baseline.
-BASELINE = (200, 5, 200)
+#: Default candidate AP count for the benchmark; 200 makes exact search infeasible at
+#: every k worth timing.
+M = 50
+BASELINE = (200, 5, M)
 CASES = sorted({
     # vary n
-    (50, 5, 200), (100, 5, 200), (200, 5, 200), (400, 5, 200), (800, 5, 200),
+    (50, 5, M), (100, 5, M), (200, 5, M), (400, 5, M), (800, 5, M),
     # vary k
-    (200, 2, 200), (200, 3, 200), (200, 5, 200), (200, 8, 200), (200, 12, 200),
+    (200, 2, M), (200, 3, M), (200, 5, M), (200, 8, M), (200, 12, M),
     # vary m
-    (200, 5, 20), (200, 5, 50), (200, 5, 100), (200, 5, 200), (200, 5, 400),
+    (200, 5, 10), (200, 5, 20), (200, 5, 50), (200, 5, 100), (200, 5, 200),
 })
 
 
@@ -77,8 +80,11 @@ def measure(n: int, k: int, m: int) -> dict:
     }
 
 
-HEADER = "| n | k | m | clients | greedy (ms) | +local (ms) | exact (ms) | exact subsets |"
-SEP = "| --- | --- | --- | --- | --- | --- | --- | --- |"
+HEADER = (
+    "| n | k | m | clients | greedy | greedy (ms) | +local | +local (ms) "
+    "| exact | exact (ms) | exact subsets |"
+)
+SEP = "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"
 
 
 def human(ms: float) -> str:
@@ -107,15 +113,20 @@ def table(rows: list[dict], pred) -> str:
             continue
         if r["t_exact"] is None:
             # Estimate from the throughput actually observed before the cap was hit, so the
-            # number reflects this machine rather than a guess.
+            # number reflects this machine rather than a guess. Coverage stays n/a: a
+            # stopped run's best-so-far is not the optimum.
             eta = r["work"] / max(1, r["exact_evaluated"]) * EXACT_LIMIT_MS
-            exact_cell = f"> {EXACT_LIMIT_MS // 1000} s (~{human(eta)})"
+            exact_ms = f"> {EXACT_LIMIT_MS // 1000} s (~{human(eta)})"
+            exact_cov = "n/a"
         else:
-            exact_cell = f"{r['t_exact']:.0f}"
+            exact_ms = f"{r['t_exact']:.0f}"
+            exact_cov = str(r["exact"])
         work = f"{r['work']:,}" if r["work"] < 10**9 else f"{r['work']:.2e}"
         lines.append(
-            f"| {r['n']} | {r['k']} | {r['m']} | {r['universe']} | {r['t_greedy']:.2f} | "
-            f"{r['t_local']:.2f} | {exact_cell} | {work} |"
+            f"| {r['n']} | {r['k']} | {r['m']} | {r['universe']} "
+            f"| {r['greedy']} | {r['t_greedy']:.2f} "
+            f"| {r['local']} | {r['t_local']:.2f} "
+            f"| {exact_cov} | {exact_ms} | {work} |"
         )
     return "\n".join(lines)
 

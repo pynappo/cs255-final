@@ -32,7 +32,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--m",
         type=int,
         default=None,
-        help="candidate AP locations to choose from (default: n)",
+        help="candidate AP locations to choose from (default: n // 2)",
     )
     p.add_argument("--seed", type=int, default=0, help="layout seed (default: 0)")
     p.add_argument("--radius", type=float, default=DEFAULT_RADIUS, help="coverage radius")
@@ -74,7 +74,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
-    locations = args.n if args.m is None else args.m
+    # Half the clients by default: enough candidate positions to be interesting
+    # without making the exhaustive search hopeless.
+    locations = args.n // 2 if args.m is None else args.m
     if locations < args.k:
         print(
             f"error: m ({locations}) must be at least k ({args.k}): "
@@ -86,7 +88,7 @@ def main(argv: list[str] | None = None) -> int:
         n=args.n,
         k=args.k,
         seed=args.seed,
-        aps=args.m,
+        aps=locations,
         radius=args.radius,
         world=args.world,
     )

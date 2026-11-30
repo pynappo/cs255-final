@@ -307,12 +307,12 @@ def test_gif_roundtrip(tmp_path):
     assert png.exists()
 
 
-def _exact_run(n, k, seed, radius):
+def _exact_run(n, k, seed, radius, aps=None):
     """Runs exact search with the CLI's improvement hook and returns its inputs."""
     from wifi.__main__ import _exact_frames  # noqa: F401
     from wifi.render import Plan
 
-    inst = generate_instance(n=n, k=k, seed=seed, radius=radius)
+    inst = generate_instance(n=n, k=k, seed=seed, radius=radius, aps=aps)
     hits: list[dict] = []
 
     def hook(index, total, picked, covered):
@@ -339,7 +339,8 @@ def test_exact_gif_frames_are_written(tmp_path):
             img.seek(img.tell() + 1)
         except EOFError:
             break
-    inst, exact, hits, _plan = _exact_run(24, 4, 4, 200)
+    # The CLI defaults m to n // 2, so mirror that when replaying the same run.
+    inst, exact, hits, _plan = _exact_run(24, 4, 4, 200, aps=12)
     assert count == len(hits) + 2
 
 
@@ -397,11 +398,21 @@ def test_m_validation_requires_m_at_least_k(tmp_path, capsys):
     assert main(["-n", "40", "-k", "4", "-m", "4", "-o", str(tmp_path / "ok.png")]) == 0
 
 
+def test_cli_defaults_m_to_half_the_clients(tmp_path):
+    from wifi.__main__ import main
+
+    # Without -m the CLI places candidates at n // 2, so "k = 3 of 20 APs" for n = 40.
+    out = tmp_path / "a.png"
+    assert main(["-n", "40", "-k", "3", "--seed", "1", "--radius", "300", "-o", str(out)]) == 0
+    assert out.exists()
+    assert generate_instance(n=40, k=3, seed=1, radius=300, aps=20).n == 20
+
+
 def test_m_controls_candidate_locations():
     inst = generate_instance(n=50, k=3, seed=7, aps=12)
     assert inst.n == 12
     assert len(inst.aps) == 12
-    # Default is still one candidate per client.
+    # The generator's own default is still one candidate per client; the CLI overrides it.
     assert generate_instance(n=50, k=3, seed=7).n == 50
 
 

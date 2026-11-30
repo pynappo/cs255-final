@@ -20,7 +20,7 @@ uv run wifi -n N -k K [options] -o out.png
 | --- | --- |
 | `-n, --n` | number of clients (required) |
 | `-k, --k` | number of APs to place (required) |
-| `-m, --m` | candidate AP locations to choose from (default: `n`; must be >= `k`) |
+| `-m, --m` | candidate AP locations to choose from (default: `n // 2`; must be >= `k`) |
 | `--seed` | layout seed (default: `0`) |
 | `--radius` | coverage radius in world units (default: `125`) |
 | `--world` | map width in world units (default: `1000`) |
@@ -37,19 +37,19 @@ Add `--gif NAME.gif` to any command to animate it. Without `--gif`, the PNG is n
 
 ```sh
 uv run wifi -n 24 -k 3 --seed 38 --radius 300 --algo local --gif local.gif -o local.png
-# Greedy + local search: 23/24 clients  APs [4, 6, 19]
+# Greedy + local search: 21/24 clients  APs [3, 4, 6]
 # wrote local.png
-# wrote local.gif (4 frames)
+# wrote local.gif (3 frames)
 
 uv run wifi -n 24 -k 4 --seed 4 --radius 200 --algo greedy --gif greedy.gif -o greedy.png
-# Greedy: 15/19 clients  APs [12, 1, 16, 2]
+# Greedy: 11/12 clients  APs [1, 2, 5, 6]
 # wrote greedy.png
 # wrote greedy.gif (4 frames)
 
 uv run wifi -n 24 -k 4 --seed 4 --radius 200 --algo exact --gif exact.gif -o exact.png
-# Exact: 15/19 clients  APs [1, 2, 12, 16]
+# Exact: 12/12 clients  APs [2, 4, 5, 6]
 # wrote exact.png
-# wrote exact.gif (7 frames)
+# wrote exact.gif (6 frames)
 ```
 
 - Greedy adds a frame per pick; the newest AP is ringed.
