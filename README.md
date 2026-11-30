@@ -93,6 +93,15 @@ uv run wifi -n 50 -k 3
 
 ## Animating the search
 
+Add `--gif NAME.gif` to any command to animate it:
+
+```sh
+uv run wifi -n 24 -k 4 --seed 4 --radius 200 --algo greedy --gif greedy.gif
+# Greedy: 15/24 clients  sites [16, 9, 0, 13]
+# wrote coverage.png
+# wrote greedy.gif (4 frames)
+```
+
 `--gif` writes a frame for every step of the run: one per greedy pick, or one per
 accepted 1-swap for local search. The site that changed on that step is ringed and the
 caption reports the running total, so the GIF shows coverage growing.
