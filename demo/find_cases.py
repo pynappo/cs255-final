@@ -63,9 +63,11 @@ def scan(ns=range(24, 69, 4), ks=(3, 4), seeds=range(0, 60), radii=(150, 200, 25
                         both.append(case)
                     elif len(improvements) < 200:
                         improvements.append(case)
-                    if len(gaps) < 200:
+                    if ex.covered > l and len(gaps) < 200:
                         gaps.append(case)
         print(f"n={n}: {len(improvements)} improvements, {len(gaps)} gaps so far", file=sys.stderr)
+        if len(improvements) >= 200 and len(gaps) >= 200:
+            break
     return improvements, gaps, both
 
 
@@ -101,6 +103,9 @@ def main() -> int:
             break
     if len(rest) < 2:
         rest = gaps[:2]
+    # Tag each pick with the behaviour it demonstrates, so demos and docs can label them.
+    first = dict(first, kind="improvement")
+    rest = [dict(c, kind="gap") for c in rest]
     picks = sorted([first, *rest], key=lambda c: (c["n"], c["k"]))
 
     out = os.path.join(HERE, "cases.json")

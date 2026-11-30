@@ -157,8 +157,8 @@ uv run python demo/find_cases.py  # re-searches and rewrites demo/cases.json
 | Case | Result | Shows |
 | --- | --- | --- |
 | `n=28 k=3 seed=13 r=300` | greedy 23 → local 27 = exact 27 | local search fixes greedy's choice outright |
-| `n=28 k=4 seed=7 r=300` | greedy 25 → local 26 → **exact 28** | both heuristics miss a 2-client gain |
-| `n=32 k=3 seed=51 r=250` | greedy 18 → local 19 → **exact 21** | both heuristics miss a 3-client gain |
+| `n=40 k=4 seed=27 r=250` | greedy 32 → local 33 → **exact 36** | both heuristics miss a 3-client gain |
+| `n=52 k=3 seed=47 r=300` | greedy 41 → local 43 → **exact 47** | both heuristics miss a 4-client gain |
 
 Each case is small enough for the exhaustive search to finish, so the exact number is a
 proven optimum rather than a budget-limited best. `tests/test_wifi.py` re-runs every case

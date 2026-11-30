@@ -25,18 +25,18 @@ solved -n 28 -k 3 --seed 13 --radius 300 --algo greedy -o "$OUT/1a-greedy.png"
 solved -n 28 -k 3 --seed 13 --radius 300 --algo local  -o "$OUT/1b-local.png"
 
 echo
-echo "== 2. both heuristics lose by 2 clients to exact search =="
-# greedy 25 -> local 26 -> exact 28 (full coverage).
-solved -n 28 -k 4 --seed 7 --radius 300 --algo greedy -o "$OUT/2a-greedy.png"
-solved -n 28 -k 4 --seed 7 --radius 300 --algo local  -o "$OUT/2b-local.png"
-solved -n 28 -k 4 --seed 7 --radius 300 --algo exact  -o "$OUT/2c-exact.png"
+echo "== 2. both heuristics lose by 3 clients to exact search =="
+# greedy 32 -> local 33 -> exact 36.
+solved -n 40 -k 4 --seed 27 --radius 250 --algo greedy -o "$OUT/2a-greedy.png"
+solved -n 40 -k 4 --seed 27 --radius 250 --algo local  -o "$OUT/2b-local.png"
+solved -n 40 -k 4 --seed 27 --radius 250 --algo exact  -o "$OUT/2c-exact.png"
 
 echo
-echo "== 3. both heuristics lose by 3 clients to exact search =="
-# greedy 18 -> local 19 -> exact 21.
-solved -n 32 -k 3 --seed 51 --radius 250 --algo greedy -o "$OUT/3a-greedy.png"
-solved -n 32 -k 3 --seed 51 --radius 250 --algo local  -o "$OUT/3b-local.png"
-solved -n 32 -k 3 --seed 51 --radius 250 --algo exact  -o "$OUT/3c-exact.png"
+echo "== 3. both heuristics lose by 4 clients to exact search =="
+# greedy 41 -> local 43 -> exact 47.
+solved -n 52 -k 3 --seed 47 --radius 300 --algo greedy -o "$OUT/3a-greedy.png"
+solved -n 52 -k 3 --seed 47 --radius 300 --algo local  -o "$OUT/3b-local.png"
+solved -n 52 -k 3 --seed 47 --radius 300 --algo exact  -o "$OUT/3c-exact.png"
 
 echo
 echo "images written to $OUT"
