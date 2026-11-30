@@ -1,6 +1,6 @@
 """JSON layouts: hand-placed clients and candidate APs, and the instances built from them.
 
-A layout file is what the GUI editor saves and what ``wifi --layout`` reads back::
+A layout file is what the GUI editor saves and what ``max_fi --layout`` reads back::
 
     {
       "version": 1,

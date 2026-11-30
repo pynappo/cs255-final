@@ -5,11 +5,11 @@ from dataclasses import dataclass
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from wifi.exact import combinations_up_to, exact_solve  # noqa: E402
-from wifi.generate import SECOND_SEED, generate_instance, scatter  # noqa: E402
-from wifi.greedy import coverage_of, greedy_solve, local_search_solve  # noqa: E402
+from max_fi.exact import combinations_up_to, exact_solve  # noqa: E402
+from max_fi.generate import SECOND_SEED, generate_instance, scatter  # noqa: E402
+from max_fi.greedy import coverage_of, greedy_solve, local_search_solve  # noqa: E402
 from PIL import Image  # noqa: E402
-from wifi.render import COVERED_CLIENT, UNCOVERED_CLIENT, Plan, covered_clients, render_png  # noqa: E402
+from max_fi.render import COVERED_CLIENT, UNCOVERED_CLIENT, Plan, covered_clients, render_png  # noqa: E402
 
 
 def test_instance_samples_both_point_sets_independently():
@@ -213,8 +213,8 @@ def _close(rgb, target, tol=12):
 
 
 def test_greedy_frames_end_at_greedy_result():
-    from wifi.__main__ import _greedy_frames
-    from wifi.render import Plan
+    from max_fi.__main__ import _greedy_frames
+    from max_fi.render import Plan
 
     inst = generate_instance(n=32, k=3, seed=51, radius=250)
     g = greedy_solve(inst)
@@ -230,9 +230,9 @@ def test_greedy_frames_end_at_greedy_result():
 
 
 def test_local_frames_replay_the_swaps():
-    from wifi.__main__ import _local_frames
-    from wifi.greedy import local_search_steps
-    from wifi.render import Plan
+    from max_fi.__main__ import _local_frames
+    from max_fi.greedy import local_search_steps
+    from max_fi.render import Plan
 
     # A layout local search actually improves on, so there are swaps to replay.
     inst = generate_instance(n=24, k=3, seed=38, radius=300)
@@ -258,7 +258,7 @@ def test_local_frames_replay_the_swaps():
 
 
 def test_default_output_names(tmp_path, monkeypatch):
-    from wifi.__main__ import main
+    from max_fi.__main__ import main
 
     monkeypatch.chdir(tmp_path)
     assert main(["-n", "24", "-k", "4", "--seed", "4", "--radius", "200", "--algo", "greedy", "--gif"]) == 0
@@ -271,7 +271,7 @@ def test_default_output_names(tmp_path, monkeypatch):
 
 
 def test_gif_frames_last_five_seconds(tmp_path):
-    from wifi.__main__ import main
+    from max_fi.__main__ import main
 
     gif = tmp_path / "a.gif"
     assert main(["-n", "24", "-k", "4", "--seed", "4", "--radius", "200", "--algo", "local",
@@ -288,7 +288,7 @@ def test_gif_frames_last_five_seconds(tmp_path):
 
 
 def test_gif_roundtrip(tmp_path):
-    from wifi.__main__ import main
+    from max_fi.__main__ import main
 
     out = tmp_path / "a.gif"
     png = tmp_path / "a.png"
@@ -309,8 +309,8 @@ def test_gif_roundtrip(tmp_path):
 
 def _exact_run(n, k, seed, radius):
     """Runs exact search with the CLI's improvement hook and returns its inputs."""
-    from wifi.__main__ import _exact_frames  # noqa: F401
-    from wifi.render import Plan
+    from max_fi.__main__ import _exact_frames  # noqa: F401
+    from max_fi.render import Plan
 
     inst = generate_instance(n=n, k=k, seed=seed, radius=radius)
     hits: list[dict] = []
@@ -324,7 +324,7 @@ def _exact_run(n, k, seed, radius):
 
 
 def test_exact_gif_frames_are_written(tmp_path):
-    from wifi.__main__ import main
+    from max_fi.__main__ import main
 
     gif = tmp_path / "x.gif"
     rc = main(["-n", "24", "-k", "4", "--seed", "4", "--radius", "200", "--algo", "exact",
@@ -344,7 +344,7 @@ def test_exact_gif_frames_are_written(tmp_path):
 
 
 def test_exact_frames_start_empty_and_end_with_completion():
-    from wifi.__main__ import _exact_frames
+    from max_fi.__main__ import _exact_frames
 
     inst, exact, hits, plan = _exact_run(24, 4, 4, 200)
     frames = _exact_frames(inst, exact, hits, plan)
@@ -386,7 +386,7 @@ def test_readme_comparison_table_numbers():
 
 
 def test_m_validation_requires_m_at_least_k(tmp_path, capsys):
-    from wifi.__main__ import main
+    from max_fi.__main__ import main
 
     rc = main(["-n", "40", "-k", "5", "-m", "4", "-o", str(tmp_path / "x.png")])
     assert rc == 2
@@ -421,9 +421,9 @@ def _ap_strings_from_frames():
     """Every caption and legend line the renderer can draw for a small layout."""
     import re
 
-    from wifi.__main__ import _exact_frames, _greedy_frames, _local_frames
-    from wifi.greedy import local_search_steps
-    from wifi.render import LEGEND, Plan
+    from max_fi.__main__ import _exact_frames, _greedy_frames, _local_frames
+    from max_fi.greedy import local_search_steps
+    from max_fi.render import LEGEND, Plan
 
     inst = generate_instance(n=24, k=4, seed=4, radius=200)
     greedy = greedy_solve(inst)
@@ -448,7 +448,7 @@ def test_ap_is_always_uppercase_in_rendered_text():
 def test_ap_is_uppercase_in_cli_output(capsys, tmp_path):
     import re
 
-    from wifi.__main__ import main
+    from max_fi.__main__ import main
 
     for algo in ("greedy", "local", "exact"):
         main(["-n", "24", "-k", "4", "--seed", "4", "--radius", "200", "--algo", algo,
@@ -467,7 +467,7 @@ def test_caption_note_does_not_overlap_legend(tmp_path):
     first row. Band detection is restricted to the caption area because map markers are
     also text-coloured and would otherwise swamp the measurement.
     """
-    from wifi.render import Plan, _caption_band
+    from max_fi.render import Plan, _caption_band
 
     inst = generate_instance(n=24, k=4, seed=4, radius=200)
     plan = Plan("Exact", [0, 9, 13, 16], 15, (0, 0, 0))
@@ -505,7 +505,7 @@ def test_caption_band_reserves_room_for_the_note():
     and legend rows are far apart, but with a fixed band height they are painted on the
     same line.
     """
-    from wifi.render import LEGEND, Plan, _caption_band
+    from max_fi.render import LEGEND, Plan, _caption_band
 
     inst = generate_instance(n=24, k=4, seed=4, radius=200)
     plan = Plan("Exact", [0, 9, 13, 16], 15, (0, 0, 0))
@@ -514,7 +514,7 @@ def test_caption_band_reserves_room_for_the_note():
     assert with_note > without
     # The note is drawn below the wrapped title and must fit inside the band, before the
     # legend rows that start at the band's end.
-    lines = len(__import__("wifi.render", fromlist=["_caption_lines"])._caption_lines(inst, plan, None))
+    lines = len(__import__("max_fi.render", fromlist=["_caption_lines"])._caption_lines(inst, plan, None))
     note_top = 14 + lines * 70 + 10
     note_bottom = note_top + 40
     assert note_bottom <= with_note, (note_bottom, with_note)

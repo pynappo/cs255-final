@@ -1,7 +1,7 @@
 """CLI: generate (or load) a Wi-Fi layout, solve it, and write a PNG.
 
-    python -m wifi --n 70 --k 3 --seed 4 --radius 220 --algo greedy -o out.png
-    python -m wifi --layout plan.json --algo local --save plan.solved.json -o out.png
+    python -m max_fi --n 70 --k 3 --seed 4 --radius 220 --algo greedy -o out.png
+    python -m max_fi --layout plan.json --algo local --save plan.solved.json -o out.png
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ _COLORS = {
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(
-        prog="wifi",
+        prog="max-fi",
         description=(
             "Maximum-coverage AP placement for a generated layout, or for the hand-placed "
             "one in a JSON layout file (see --layout)."

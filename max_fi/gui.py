@@ -1,12 +1,12 @@
 """Interactive editor for Wi-Fi layouts: place clients and APs on a map image.
 
-    uv run wifi-gui                 # start empty
-    uv run wifi-gui plan.json       # reopen a saved layout
-    uv run wifi-gui --image floor.png
+    uv run max-fi-gui                 # start empty
+    uv run max-fi-gui plan.json       # reopen a saved layout
+    uv run max-fi-gui --image floor.png
 
 Click to place clients or candidate APs (pick which with the toolbar or keys 1/2),
 drag a marker to move it, right-click to delete. Save writes the layout JSON, and
-Solve runs the ``wifi`` solver on it and shows the rendered result in the window.
+Solve runs the ``max-fi`` solver on it and shows the rendered result in the window.
 """
 
 from __future__ import annotations
@@ -715,8 +715,8 @@ def _image_size(path: str) -> tuple[int, int]:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(
-        prog="wifi-gui",
-        description="Place Wi-Fi clients and candidate APs on a map, then solve them with `wifi`.",
+        prog="max-fi-gui",
+        description="Place Wi-Fi clients and candidate APs on a map, then solve them with `max-fi`.",
     )
     p.add_argument("layout", nargs="?", help="layout JSON to open")
     p.add_argument("--image", default=None, help="map image to use when no layout is given")

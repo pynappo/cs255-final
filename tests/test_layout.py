@@ -10,9 +10,9 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from PIL import Image  # noqa: E402
-from wifi.geometry import View, served_by  # noqa: E402
-from wifi.gui import EditorState  # noqa: E402
-from wifi.layout import Background, Layout, LayoutError  # noqa: E402
+from max_fi.geometry import View, served_by  # noqa: E402
+from max_fi.gui import EditorState  # noqa: E402
+from max_fi.layout import Background, Layout, LayoutError  # noqa: E402
 
 #: Two clusters of clients, each served by exactly one AP.
 PLAN = {
@@ -32,7 +32,7 @@ def _write(tmp_path, data, name="plan.json"):
 
 
 def _run(tmp_path, *argv):
-    from wifi.__main__ import main
+    from max_fi.__main__ import main
 
     return main([*argv, "-o", str(tmp_path / "out.png")])
 
@@ -61,7 +61,7 @@ def test_instance_serves_clients_inside_the_radius_only():
     assert [sorted(s.clients) for s in inst.aps] == [[0, 1, 2], [], [3, 4, 5], []]
     assert inst.universe_size == 6
     # Every client is reachable, so k = 2 covers them all.
-    from wifi.exact import exact_solve
+    from max_fi.exact import exact_solve
 
     assert exact_solve(inst).covered == 6
 
@@ -131,7 +131,7 @@ def test_cli_solves_a_layout_and_saves_the_choice(tmp_path):
 
 def test_cli_flags_override_layout_parameters(tmp_path):
     plan = _write(tmp_path, PLAN)
-    from wifi.__main__ import _from_layout, parse_args
+    from max_fi.__main__ import _from_layout, parse_args
 
     setup = _from_layout(parse_args(["--layout", plan, "--radius", "250", "--k", "1"]))
     assert (setup.inst.k, setup.inst.radius) == (1, 250.0)
@@ -162,7 +162,7 @@ def test_n_and_k_are_required_without_a_layout(tmp_path, capsys):
 
 
 def test_render_draws_the_background_image(tmp_path):
-    from wifi.render import Plan, render_png
+    from max_fi.render import Plan, render_png
 
     image = tmp_path / "bg.png"
     Image.new("RGB", (10, 10), (255, 0, 0)).save(image)
@@ -181,9 +181,9 @@ def test_render_draws_the_background_image(tmp_path):
 
 
 def test_caption_names_a_hand_placed_layout_instead_of_a_seed():
-    from wifi.render import _caption_lines
+    from max_fi.render import _caption_lines
 
-    from wifi.render import Plan
+    from max_fi.render import Plan
 
     inst = Layout(clients=[(1.0, 1.0)], aps=[(1.0, 1.0)]).to_instance("layout plan.json")
     text = " ".join(_caption_lines(inst, Plan("Greedy", [0], 1, (0, 0, 0)), None))
@@ -253,7 +253,7 @@ def test_editor_state_gives_a_blank_canvas_a_fitting_radius():
 
 
 def test_hand_placed_caption_is_legible_in_a_full_width_render():
-    from wifi.render import Plan, _caption_px
+    from max_fi.render import Plan, _caption_px
 
     layout = Layout(clients=[(50.0, 50.0)], aps=[(50.0, 50.0)], radius=100.0, world=800.0)
     plan = Plan("Greedy", [0], 1, (64, 196, 255))
@@ -272,8 +272,8 @@ def test_hand_placed_caption_is_legible_in_a_full_width_render():
 def test_placing_an_ap_on_a_client_places_the_ap():
     # Hit testing is what turns a click into a drag; the mode being placed must win, so an
     # AP can be placed right on top of the client it serves.
-    from wifi.geometry import View
-    from wifi.gui import App
+    from max_fi.geometry import View
+    from max_fi.gui import App
 
     state = EditorState()
     state.add_client(100.0, 100.0)

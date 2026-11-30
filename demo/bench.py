@@ -14,9 +14,9 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from wifi.exact import combinations_up_to, exact_solve  # noqa: E402
-from wifi.generate import generate_instance  # noqa: E402
-from wifi.greedy import greedy_solve, local_search_solve  # noqa: E402
+from max_fi.exact import combinations_up_to, exact_solve  # noqa: E402
+from max_fi.generate import generate_instance  # noqa: E402
+from max_fi.greedy import greedy_solve, local_search_solve  # noqa: E402
 
 #: Wall-clock cap for a single exact run; rows past this are reported as timed out.
 EXACT_LIMIT_MS = 300_000

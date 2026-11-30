@@ -17,7 +17,7 @@ cd "$(dirname "$0")/.."
 OUT="${1:-demo/out}"
 mkdir -p "$OUT"
 
-solved() { uv run wifi "$@" | head -1; }
+solved() { uv run max-fi "$@" | head -1; }
 
 echo "== 1. local search fixes greedy's mistake (exact adds nothing) =="
 # greedy 19 -> local 23 -> exact 23.
