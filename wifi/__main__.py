@@ -43,12 +43,19 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=None,
         help="time budget for --algo exact; the run is labelled unproven if it stops early",
     )
-    p.add_argument("-o", "--out", default="coverage.png", help="output PNG path")
+    p.add_argument(
+        "-o",
+        "--out",
+        default=None,
+        help="output PNG path (default: {algo}-n{n}k{k}seed{seed}r{radius}.png)",
+    )
     p.add_argument(
         "--gif",
+        nargs="?",
+        const=True,
         default=None,
         metavar="PATH",
-        help="also write an animated GIF of the search for --algo greedy or local",
+        help="animated GIF of the search (default path: same stem as --out, .gif)",
     )
     p.add_argument(
         "--gif-step-ms",
@@ -97,13 +104,22 @@ def main(argv: list[str] | None = None) -> int:
         note = exact.label
         frames = _exact_frames(inst, exact, hits, plan)
 
-    render_png(inst, plan, args.out, caption=note)
-    print(f"{plan.label}: {plan.covered}/{inst.universe_size} clients  sites {plan.chosen}")
-    print(f"wrote {args.out}")
+    stem = f"{args.algo}-n{args.n}k{args.k}seed{args.seed}r{args.radius:g}"
+    png_path = args.out or f"{stem}.png"
+    if args.gif is True:
+        # Share the PNG's stem so `-o foo.png --gif` pairs foo.png with foo.gif.
+        base = png_path[:-4] if png_path.lower().endswith(".png") else png_path
+        gif_path = f"{base}.gif"
+    else:
+        gif_path = args.gif
 
-    if args.gif:
-        render_gif(inst, frames, args.gif, duration_ms=args.gif_step_ms)
-        print(f"wrote {args.gif} ({len(frames)} frames)")
+    render_png(inst, plan, png_path, caption=note)
+    print(f"{plan.label}: {plan.covered}/{inst.universe_size} clients  sites {plan.chosen}")
+    print(f"wrote {png_path}")
+
+    if gif_path:
+        render_gif(inst, frames, gif_path, duration_ms=args.gif_step_ms)
+        print(f"wrote {gif_path} ({len(frames)} frames)")
     return 0
 
 

@@ -256,6 +256,19 @@ def test_local_frames_replay_the_swaps():
     assert frames[-1][0].covered == local_covered == 27
 
 
+def test_default_output_names(tmp_path, monkeypatch):
+    from wifi.__main__ import main
+
+    monkeypatch.chdir(tmp_path)
+    assert main(["-n", "24", "-k", "4", "--seed", "4", "--radius", "200", "--algo", "greedy", "--gif"]) == 0
+    assert (tmp_path / "greedy-n24k4seed4r200.png").exists()
+    assert (tmp_path / "greedy-n24k4seed4r200.gif").exists()
+    # An explicit -o keeps the GIF beside it under the same stem.
+    assert main(["-n", "28", "-k", "3", "--seed", "13", "--radius", "300", "--algo", "local",
+                 "--gif", "-o", "mine.png"]) == 0
+    assert (tmp_path / "mine.png").exists() and (tmp_path / "mine.gif").exists()
+
+
 def test_gif_roundtrip(tmp_path):
     from wifi.__main__ import main
 

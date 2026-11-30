@@ -26,8 +26,8 @@ uv run wifi -n N -k K [options] -o out.png
 | `--world` | map width in world units (default: `1000`) |
 | `--algo` | `greedy` (default), `local`, or `exact` |
 | `--exact-limit-ms` | time budget for `--algo exact`; stops early and labels the run unproven |
-| `-o, --out` | output PNG path (default: `coverage.png`) |
-| `--gif` | also write an animated GIF of the search (greedy or local only) |
+| `-o, --out` | output PNG path (default: `<algo>-n<n>k<k>seed<seed>r<radius>.png`) |
+| `--gif [PATH]` | also write an animated GIF; without PATH it takes the PNG's stem |
 | `--gif-step-ms` | how long each GIF frame is shown (default: `900`) |
 
 ## Examples
@@ -93,42 +93,32 @@ uv run wifi -n 50 -k 3
 
 ## Animating the search
 
-Add `--gif NAME.gif` to any command to animate it:
+Add `--gif NAME.gif` to any command to animate it. Without `--gif`, the PNG is named
+`<algo>-n<n>k<k>seed<seed>r<radius>.png`; without `-o`, the GIF shares that stem.
 
 ```sh
-uv run wifi -n 24 -k 4 --seed 4 --radius 200 --algo greedy --gif greedy.gif
-# Greedy: 15/24 clients  sites [16, 9, 0, 13]
-# wrote coverage.png
-# wrote greedy.gif (4 frames)
-```
-
-`--gif` writes a frame for every step of the run: one per greedy pick, or one per
-accepted 1-swap for local search. The site that changed on that step is ringed and the
-caption reports the running total, so the GIF shows coverage growing.
-
-```sh
-uv run wifi -n 32 -k 3 --seed 51 --radius 250 --algo greedy --gif greedy.gif -o greedy.png
-# Greedy: 18/32 clients  sites [13, 9, 10]
-# wrote greedy.gif (3 frames)
-
 uv run wifi -n 28 -k 3 --seed 13 --radius 300 --algo local --gif local.gif -o local.png
 # Greedy + local search: 27/28 clients  sites [1, 10, 25]
+# wrote local.png
 # wrote local.gif (3 frames)
-```
 
-Local search starts from greedy's own answer, so its first frame shows what greedy
-achieved and each later frame replays one accepted swap.
+uv run wifi -n 24 -k 4 --seed 4 --radius 200 --algo greedy --gif greedy.gif -o greedy.png
+# Greedy: 15/24 clients  sites [16, 9, 0, 13]
+# wrote greedy.png
+# wrote greedy.gif (4 frames)
 
-Exact search animates too: the gif opens with no sites chosen, adds one frame for every
-subset that improves on the best so far (captioned with its position, e.g.
-`Exact search: 1355/12951 subsets`), and closes with a frame confirming the whole
-enumeration finished. An exact run cut short by `--exact-limit-ms` ends on an
-"unproven" frame instead.
-
-```sh
 uv run wifi -n 24 -k 4 --seed 4 --radius 200 --algo exact --gif exact.gif -o exact.png
+# Exact: 15/24 clients  sites [0, 9, 13, 16]
+# wrote exact.png
 # wrote exact.gif (12 frames)
 ```
+
+- Greedy adds a frame per pick; the newest site is ringed.
+- Local search starts on greedy's answer, then adds a frame per accepted 1-swap.
+- Exact search starts with no sites chosen, adds a frame per subset that improves the
+  best so far (captioned with its position, e.g. `Exact search: 1355/12951 subsets`),
+  and closes with a frame confirming the enumeration finished. A run cut short by
+  `--exact-limit-ms` ends on an "unproven" frame instead.
 
 ## Demos: where the heuristics lose
 
