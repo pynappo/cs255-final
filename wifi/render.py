@@ -84,7 +84,10 @@ def render_frame(
     `changed` is a site id to ring as the step that just happened, and `title` overrides
     the plan label line, so a frame can say "step 2 of 3" instead of a final total.
     """
+    # The right gutter reserves room for edge labels, so centring the map needs an equal
+    # left inset; the content (map plus gutter) is balanced across the image instead.
     map_px = width - 2 * _PAD - _RIGHT_GUTTER
+    left = _PAD + _RIGHT_GUTTER // 2
     height = _PAD + map_px + _CAPTION_PX + _LEGEND_PX + _PAD
     img = Image.new("RGB", (width, height), (18, 20, 24))
     draw = ImageDraw.Draw(img, "RGBA")
@@ -93,7 +96,7 @@ def render_frame(
     scale = map_px / inst.world
 
     def px(x: float, y: float) -> tuple[float, float]:
-        return (_PAD + x * scale, _PAD + y * scale)
+        return (left + x * scale, _PAD + y * scale)
 
     _draw_grid(draw, inst, scale, px)
     chosen = set(plan.chosen)
@@ -156,18 +159,22 @@ def render_gif(
     return out
 
 
+def _diamond(x: float, y: float, r: float) -> list[tuple[float, float]]:
+    """Square rotated 45 degrees: clients are diamonds so they never read as sites."""
+    return [(x, y - r), (x + r, y), (x, y + r), (x - r, y)]
+
+
 def _draw_clients(draw, inst: Instance, covered: bytearray, scale: float) -> None:
-    """Pale dots for clients inside a chosen disc, dim ringed dots for the rest."""
-    r_in = 11.0
-    r_out = 10.0
+    """Diamonds for clients: bright where a chosen disc covers them, dim ringed where not."""
+    r_in = 15.5
+    r_out = 14.0
     for i, (cx, cy) in enumerate(zip(inst.clients_x, inst.clients_y)):
         x = _PAD + cx * scale
         y = _PAD + cy * scale
         if covered[i]:
-            draw.ellipse([x - r_in, y - r_in, x + r_in, y + r_in], fill=(*COVERED_CLIENT, 235))
+            draw.polygon(_diamond(x, y, r_in), fill=(*COVERED_CLIENT, 235))
         else:
-            draw.ellipse([x - r_out, y - r_out, x + r_out, y + r_out], fill=UNCOVERED_CLIENT)
-            draw.ellipse([x - r_out - 2.0, y - r_out - 2.0, x + r_out + 2.0, y + r_out + 2.0], outline=UNCOVERED_RING, width=2)
+            draw.polygon(_diamond(x, y, r_out), fill=UNCOVERED_CLIENT, outline=UNCOVERED_RING)
 
 
 def _draw_sites(
@@ -237,10 +244,10 @@ def _legend_item(draw, x: float, y: float, kind: str, text: str, plan: Plan, fon
         draw.ellipse([x + 4, y - 10, x + 24, y + 10], fill=UNPICKED_FILL, outline=UNPICKED_EDGE, width=2)
         x += 40
     elif kind == "dot-covered":
-        draw.ellipse([x + 7, y - 10, x + 27, y + 10], fill=(*COVERED_CLIENT, 235))
+        draw.polygon(_diamond(x + 17, y, 10), fill=(*COVERED_CLIENT, 235))
         x += 40
     elif kind == "dot-uncovered":
-        draw.ellipse([x + 7, y - 10, x + 27, y + 10], fill=UNCOVERED_CLIENT, outline=UNCOVERED_RING, width=3)
+        draw.polygon(_diamond(x + 17, y, 10), fill=UNCOVERED_CLIENT, outline=UNCOVERED_RING)
         x += 40
     else:
         draw.ellipse([x + 4, y - 10, x + 24, y + 10], fill=UNCOVERED_CLIENT, outline=UNCOVERED_RING)
@@ -253,12 +260,14 @@ def _draw_grid(draw, inst: Instance, scale: float, px) -> None:
     """Faint sub-grid plus axis labels in world units."""
     # Axis ticks stay small: at caption size they would collide with the site markers.
     small = _font(20)
+    left, _top = px(0, 0)
+    side = inst.world * scale
     for v in range(0, int(inst.world) + 1, _GRID_STEP):
         x, y = px(v, v)
-        draw.line([(x, _PAD), (x, _PAD + inst.world * scale)], fill=(255, 255, 255, 40), width=2)
-        draw.line([(_PAD, y), (_PAD + inst.world * scale, y)], fill=(255, 255, 255, 40), width=2)
+        draw.line([(x, _PAD), (x, _PAD + side)], fill=(255, 255, 255, 40), width=2)
+        draw.line([(left, y), (left + side, y)], fill=(255, 255, 255, 40), width=2)
         if v % 200 == 0:
-            draw.text((_PAD - 24, y - 10), str(v), font=small, fill=(110, 116, 126))
+            draw.text((left - 24, y - 10), str(v), font=small, fill=(110, 116, 126))
 
 
 def _font(size: int):
