@@ -40,6 +40,9 @@ class Instance:
     needs_more_than_k: bool = False
     #: Lower bound on the optimum.
     lower_bound: int = 0
+    #: Caption text describing where the layout came from (e.g. "hand-placed layout").
+    #: Empty means the caption names the sampling seed instead.
+    description: str = ""
 
 
 @dataclass

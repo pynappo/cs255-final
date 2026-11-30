@@ -1,17 +1,23 @@
-"""CLI: generate a Wi-Fi layout, solve it greedily, and write a PNG.
+"""CLI: generate (or load) a Wi-Fi layout, solve it, and write a PNG.
 
     python -m wifi --n 70 --k 3 --seed 4 --radius 220 --algo greedy -o out.png
+    python -m wifi --layout plan.json --algo local --save plan.solved.json -o out.png
 """
 
 from __future__ import annotations
 
 import argparse
+import os
+import re
 import sys
+from dataclasses import dataclass
 
 from .exact import exact_solve
 from .generate import DEFAULT_RADIUS, DEFAULT_WORLD, generate_instance
 from .greedy import coverage_of, greedy_solve, local_search_steps
+from .layout import Layout, LayoutError
 from .render import Plan, render_gif, render_png
+from .types import Instance
 
 _COLORS = {
     "greedy": (64, 196, 255),
@@ -23,20 +29,40 @@ _COLORS = {
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(
         prog="wifi",
-        description="Greedy maximum-coverage placement for a generated Wi-Fi layout.",
+        description=(
+            "Maximum-coverage AP placement for a generated layout, or for the hand-placed "
+            "one in a JSON layout file (see --layout)."
+        ),
     )
-    p.add_argument("-n", "--n", type=int, required=True, help="number of clients")
-    p.add_argument("-k", "--k", type=int, required=True, help="number of APs to place")
-    p.add_argument(
+    src = p.add_argument_group("layout")
+    src.add_argument(
+        "--layout",
+        metavar="PATH",
+        default=None,
+        help="solve the clients and candidate APs in this JSON layout instead of generating one",
+    )
+    src.add_argument("-n", "--n", type=int, default=None, help="number of clients (needed without --layout)")
+    src.add_argument("-k", "--k", type=int, default=None, help="number of APs to place (needed without --layout)")
+    src.add_argument(
         "-m",
         "--m",
         type=int,
         default=None,
         help="candidate AP locations to choose from (default: n)",
     )
-    p.add_argument("--seed", type=int, default=0, help="layout seed (default: 0)")
-    p.add_argument("--radius", type=float, default=DEFAULT_RADIUS, help="coverage radius")
-    p.add_argument("--world", type=float, default=DEFAULT_WORLD, help="map width in world units")
+    src.add_argument("--seed", type=int, default=None, help="layout seed (default: 0)")
+    src.add_argument(
+        "--radius",
+        type=float,
+        default=None,
+        help=f"coverage radius (default: {DEFAULT_RADIUS:g}, or the layout's own)",
+    )
+    src.add_argument(
+        "--world",
+        type=float,
+        default=None,
+        help=f"map width in world units (default: {DEFAULT_WORLD:g}, or the layout's own)",
+    )
     p.add_argument(
         "--algo",
         choices=sorted(_COLORS),
@@ -69,31 +95,21 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=3000,
         help="how long each GIF frame is shown (default: 3000)",
     )
+    p.add_argument(
+        "--save",
+        metavar="PATH",
+        default=None,
+        help="write the layout as JSON after solving (the choice is printed, not saved)",
+    )
     return p.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
-    locations = args.n if args.m is None else args.m
-    if locations < args.k:
-        print(
-            f"error: m ({locations}) must be at least k ({args.k}): "
-            f"cannot place {args.k} APs in {locations} candidate locations",
-            file=sys.stderr,
-        )
-        return 2
-    inst = generate_instance(
-        n=args.n,
-        k=args.k,
-        seed=args.seed,
-        aps=args.m,
-        radius=args.radius,
-        world=args.world,
-    )
-
-    if inst.universe_size == 0:
-        print("no client is within reach of any candidate ap", file=sys.stderr)
-        return 1
+    s = _setup(args)
+    if isinstance(s, int):
+        return s
+    inst, stem = s.inst, s.stem
 
     greedy = greedy_solve(inst)
     local, local_covered, swaps = local_search_steps(inst)
@@ -118,7 +134,6 @@ def main(argv: list[str] | None = None) -> int:
         note = exact.label
         frames = _exact_frames(inst, exact, hits, plan)
 
-    stem = f"{args.algo}-n{args.n}k{args.k}seed{args.seed}r{args.radius:g}"
     png_path = args.out or f"{stem}.png"
     if args.gif is True:
         # Share the PNG's stem so `-o foo.png --gif` pairs foo.png with foo.gif.
@@ -127,14 +142,123 @@ def main(argv: list[str] | None = None) -> int:
     else:
         gif_path = args.gif
 
-    render_png(inst, plan, png_path, caption=note)
+    background = s.layout.background.path if s.layout and s.layout.background else None
+    render_png(inst, plan, png_path, caption=note, background=background)
     print(f"{plan.label}: {plan.covered}/{inst.universe_size} clients  APs {plan.chosen}")
     print(f"wrote {png_path}")
 
     if gif_path:
-        render_gif(inst, frames, gif_path, duration_ms=args.gif_step_ms)
+        render_gif(inst, frames, gif_path, duration_ms=args.gif_step_ms, background=background)
         print(f"wrote {gif_path} ({len(frames)} frames)")
+
+    if args.save:
+        _saved_layout(s).save(args.save)
+        print(f"wrote {args.save}")
     return 0
+
+
+@dataclass
+class _Setup:
+    """The instance to solve, its output-name stem, and the layout it came from."""
+
+    inst: Instance
+    stem: str
+    layout: Layout | None
+
+
+def _setup(args: argparse.Namespace) -> _Setup | int:
+    """Builds the instance from --layout or from the generator; an int is an exit code."""
+    if args.layout is None:
+        return _generate(args)
+    return _from_layout(args)
+
+
+def _generate(args: argparse.Namespace) -> _Setup | int:
+    if args.n is None or args.k is None:
+        print("error: -n and -k are required unless --layout is given", file=sys.stderr)
+        return 2
+    radius = DEFAULT_RADIUS if args.radius is None else args.radius
+    world = DEFAULT_WORLD if args.world is None else args.world
+    seed = 0 if args.seed is None else args.seed
+    # One candidate per client by default: enough positions to be interesting without
+    # making the exhaustive search hopeless.
+    locations = args.n if args.m is None else args.m
+    if locations < args.k:
+        print(
+            f"error: m ({locations}) must be at least k ({args.k}): "
+            f"cannot place {args.k} APs in {locations} candidate locations",
+            file=sys.stderr,
+        )
+        return 2
+    inst = generate_instance(
+        n=args.n, k=args.k, seed=seed, aps=locations, radius=radius, world=world
+    )
+    if inst.universe_size == 0:
+        print("no client is within reach of any candidate ap", file=sys.stderr)
+        return 1
+    return _Setup(inst, f"{args.algo}-n{args.n}k{args.k}seed{seed}r{radius:g}", None)
+
+
+def _from_layout(args: argparse.Namespace) -> _Setup | int:
+    """Loads --layout, letting explicit flags override its k, radius and world."""
+    try:
+        layout = Layout.load(args.layout)
+    except LayoutError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    # An editor needs a k of, say, 3 before any AP is placed, so a k above the AP count
+    # is not an error: the instance caps k at the number of candidates it has.
+    k = max(1, layout.k if args.k is None else args.k)
+    if not layout.clients or not layout.aps:
+        # Nothing to solve: an empty canvas, or a map with no candidate APs.
+        print("error: layout needs at least one client and one AP", file=sys.stderr)
+        return 1
+    radius = layout.radius if args.radius is None else args.radius
+    world = layout.world if args.world is None else args.world
+    layout = Layout(layout.clients, layout.aps, k, radius, world, layout.background)
+    inst = layout.to_instance()
+    if inst.universe_size == 0:
+        print("no client is within reach of any candidate ap", file=sys.stderr)
+        return 1
+    stem = f"{args.algo}-layout-{_slug(_stem(args.layout))}k{k}r{radius:g}"
+    return _Setup(inst, stem, layout)
+
+
+def _saved_layout(s: _Setup) -> Layout:
+    """The layout that produced `s`, so a save can be reopened and solved again."""
+    if s.layout is not None:
+        base = s.layout
+    else:
+        base = _layout_from_instance(s.inst)
+    return Layout(
+        clients=base.clients,
+        aps=base.aps,
+        k=s.inst.k,
+        radius=s.inst.radius,
+        world=s.inst.world,
+        background=base.background,
+    )
+
+
+def _layout_from_instance(inst: Instance) -> Layout:
+    """A layout holding every generated AP, so a saved file keeps the candidates."""
+    return Layout(
+        clients=list(zip(inst.clients_x, inst.clients_y)),
+        aps=[(s.x, s.y) for s in inst.aps],
+        k=inst.k,
+        radius=inst.radius,
+        world=inst.world,
+    )
+
+
+def _stem(path: str) -> str:
+    """`path` without its directory or final extension."""
+    return os.path.splitext(os.path.basename(path))[0]
+
+
+def _slug(text: str) -> str:
+    """Lowercase `text` with runs of non-alphanumerics collapsed to single dashes."""
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
 
 
 def _greedy_frames(inst, greedy, plan: Plan) -> list[tuple[Plan, int | None, str]]:

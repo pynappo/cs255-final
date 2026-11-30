@@ -8,8 +8,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 
+from .layout import HAND_PLACED
 from .types import Instance
 
 _PAD = 28
@@ -19,10 +20,23 @@ _RIGHT_GUTTER = 72
 _CAPTION_MIN_PX = 200
 #: Room for both legend rows; the first row starts level with the caption band's end.
 _LEGEND_PX = 300
-#: Line advance for the 60 px caption font.
+#: Line advance for the title font.
 _LINE_PX = 70
 #: Vertical room the optional note line needs, including its gap above the title.
 _NOTE_PX = 64
+#: The optional note line under the title is set smaller than the title itself.
+_NOTE_FONT_PX = 32
+#: Hand-placed layouts are usually viewed as a small tile, so their origin stays readable.
+_HAND_PLACED_FONT_PX = 40
+#: Title size in pixels. 60 px fills the frame at the default 1600 px width, but the unit
+#: labels ("APs", "·") read as lowercase once the image is scaled below ~40 px, so
+#: narrower frames draw a smaller title.
+_TITLE_FONT_PX = 60
+#: Frames at least this wide use the full title size.
+_FULL_TITLE_WIDTH = 1500
+_SMALL_TITLE_FONT_PX = 30
+#: Space under the last caption line before the legend starts.
+_CAPTION_GAP_PX = 40
 _GRID_STEP = 100
 
 #: Client colours: pale green where a chosen AP covers it, dim blue where not.
@@ -68,9 +82,14 @@ def render_png(
     out: str,
     caption: str = "",
     width: int = 1600,
+    background: str | None = None,
 ) -> str:
-    """Renders `inst` with `plan`'s APs and writes a PNG to `out`."""
-    img = render_frame(inst, plan, caption=caption, width=width)
+    """Renders `inst` with `plan`'s APs and writes a PNG to `out`.
+
+    `background` is a path to an image covering the whole map (a floor plan, say); it is
+    scaled to the map and drawn under the grid.
+    """
+    img = render_frame(inst, plan, caption=caption, width=width, background=background)
     img.save(out)
     return out
 
@@ -82,26 +101,33 @@ def render_frame(
     width: int = 1600,
     changed: int | None = None,
     title: str | None = None,
+    background: str | None = None,
 ):
     """Builds one frame of the map; the building block shared by PNG and GIF output.
 
-    `changed` is an AP id to ring as the step that just happened, and `title` overrides
-    the plan label line, so a frame can say "step 2 of 3" instead of a final total.
+    `changed` is an AP id to ring as the step that just happened, `title` overrides the
+    plan label line, so a frame can say "step 2 of 3" instead of a final total, and
+    `background` is an image file stretched over the map beneath the grid.
     """
     # The right gutter reserves room for edge labels, so centring the map needs an equal
     # left inset; the content (map plus gutter) is balanced across the image instead.
     map_px = width - 2 * _PAD - _RIGHT_GUTTER
     left = _PAD + _RIGHT_GUTTER // 2
+    caption_px = _caption_px(inst, plan, caption, title, width)
+    # Small images get a smaller title so its words stay readable at their own size.
+    title_px = _TITLE_FONT_PX if width >= _FULL_TITLE_WIDTH else _SMALL_TITLE_FONT_PX
     height = _PAD + map_px + _caption_band(inst, plan, caption, title) + _LEGEND_PX + _PAD
     img = Image.new("RGB", (width, height), (18, 20, 24))
     draw = ImageDraw.Draw(img, "RGBA")
-    font = _font(60)
-    small = _font(40)
+    font = _font(title_px)
+    small = _font(caption_px)
     scale = map_px / inst.world
 
     def px(x: float, y: float) -> tuple[float, float]:
         return (left + x * scale, _PAD + y * scale)
 
+    if background:
+        img.paste(_background_tile(background, map_px), (round(left), _PAD))
     _draw_grid(draw, inst, scale, px)
     chosen = set(plan.chosen)
     covered = covered_clients(inst, plan.chosen)
@@ -133,7 +159,7 @@ def render_frame(
 
     _draw_clients(draw, inst, covered, scale)
     _draw_aps(draw, inst, chosen, plan, px, small, changed)
-    band = _caption_band(inst, plan, caption, title)
+    band = _caption_band(inst, plan, caption, title, caption_px)
     _draw_caption(draw, inst, plan, caption, font, small, map_px, title)
     _draw_legend(draw, plan, small, map_px, band)
     return img
@@ -145,9 +171,13 @@ def render_gif(
     out: str,
     duration_ms: int = 3000,
     width: int = 1600,
+    background: str | None = None,
 ) -> str:
     """Writes an animated GIF; each entry is (plan, AP to highlight, title line)."""
-    images = [render_frame(inst, plan, width=width, changed=changed, title=title) for plan, changed, title in frames]
+    images = [
+        render_frame(inst, plan, width=width, changed=changed, title=title, background=background)
+        for plan, changed, title in frames
+    ]
     if not images:
         raise ValueError("render_gif needs at least one frame")
     # One shared palette, built from the first frame, keeps colours from shifting between
@@ -162,6 +192,17 @@ def render_gif(
         optimize=True,
     )
     return out
+
+
+def _background_tile(path: str, map_px: int) -> Image.Image:
+    """Loads `path`, crops it for an odd map size, and fits it to the map square."""
+    with Image.open(path) as src:
+        tile = ImageOps.fit(
+            src.convert("RGB"), (map_px, map_px), Image.Resampling.LANCZOS, centering=(0.5, 0.5)
+        )
+    # Dim the image so the coverage overlay keeps its contrast over busy photos.
+    shade = Image.new("RGB", tile.size, (18, 20, 24))
+    return Image.blend(tile, shade, 0.45)
 
 
 def _diamond(x: float, y: float, r: float) -> list[tuple[float, float]]:
@@ -197,20 +238,44 @@ def _draw_aps(
             _label(draw, s.id, x + 17, y - 16, _font(20), halo=(18, 20, 24), ink=(150, 160, 174))
 
 
-def _caption_band(inst: Instance, plan: Plan, caption: str, title: str | None) -> int:
+def _caption_px(inst: Instance, plan: Plan, caption: str, title: str | None, width: int) -> int:
+    """Size of the small line under the title.
+
+    A hand-placed layout says "hand-placed layout" where generated ones show a seed; that
+    longer text is the tile's least prominent type, so it keeps a larger size to stay
+    legible when the tile is scaled down.
+    """
+    if caption:
+        return _NOTE_FONT_PX
+    if inst.description == HAND_PLACED and width >= _FULL_TITLE_WIDTH:
+        return _HAND_PLACED_FONT_PX
+    return _NOTE_FONT_PX
+
+
+def _caption_band(
+    inst: Instance, plan: Plan, caption: str, title: str | None, small_px: int = _NOTE_FONT_PX
+) -> int:
     """Pixels the caption band needs: one line per wrapped title line, plus the note."""
     needed = 14 + len(_caption_lines(inst, plan, title)) * _LINE_PX
     if caption:
         needed += _NOTE_PX
-    return max(_CAPTION_MIN_PX, needed)
+    # Text hangs below its line's advance, so the gap under the last line is explicit.
+    return max(14 + _CAPTION_MIN_PX, needed + _CAPTION_GAP_PX)
 
 
 def _caption_lines(inst: Instance, plan: Plan, title: str | None) -> list[str]:
-    """The wrapped title line(s) shared by drawing and height reservation."""
-    return _wrap(title or (
+    """The wrapped title line(s) shared by drawing and height reservation.
+
+    `plan` is unused but kept so drawing and reservation take the same arguments.
+    """
+    if title:
+        return _wrap(title)
+    # A hand-placed layout has no seed to report, so it describes itself instead.
+    origin = inst.description or f"seed {inst.seed}"
+    return _wrap(
         f"{plan.label}: {plan.covered} of {inst.universe_size} reachable clients covered"
-        f"  ·  k = {inst.k} of {inst.n} APs  ·  radius {inst.radius:g}  ·  seed {inst.seed}"
-    ))
+        f"  ·  k = {inst.k} of {inst.n} APs  ·  radius {inst.radius:g}  ·  {origin}"
+    )
 
 
 def _draw_caption(

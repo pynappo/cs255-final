@@ -109,6 +109,7 @@ def encode_instance(
     served: list[bool],
     radius: float,
     world: float = DEFAULT_WORLD,
+    description: str = "",
 ) -> Instance:
     """Compacts clients to the universe reachable from non-empty APs and builds CSR rows."""
     client_count = len(clients_x)
@@ -157,6 +158,7 @@ def encode_instance(
         aps_sorted=aps_sorted,
         offset=offset,
         non_empty=non_empty,
+        description=description,
     )
     inst.needs_more_than_k = greedy_facility_count(offset, aps_sorted, kk) < 0
     inst.budget = coverage_budget(inst)

@@ -4,11 +4,17 @@ Generates a Wi-Fi layout of clients and candidate access-point (AP) locations, p
 that serve the most clients, and writes a PNG with each chosen AP's coverage disc,
 numbered APs, and the covered-client count.
 
+Layouts can also be placed by hand: draw them on a map image in `wifi-gui`, save them as JSON,
+and solve them with `wifi --layout`.
+
 ## Setup
 
 ```sh
 uv sync --extra dev
 ```
+
+The editor needs tkinter, which ships with CPython but is a separate package on many Linux
+distributions (`sudo apt install python3-tk`, `sudo pacman -S tk`).
 
 ## Usage
 
@@ -18,17 +24,98 @@ uv run wifi -n N -k K [options] -o out.png
 
 | Option | Meaning |
 | --- | --- |
-| `-n, --n` | number of clients (required) |
-| `-k, --k` | number of APs to place (required) |
+| `-n, --n` | number of clients (required without `--layout`) |
+| `-k, --k` | number of APs to place (required without `--layout`; defaults to the layout's own) |
 | `-m, --m` | candidate AP locations to choose from (default: `n`; must be >= `k`) |
 | `--seed` | layout seed (default: `0`) |
-| `--radius` | coverage radius in world units (default: `125`) |
-| `--world` | map width in world units (default: `1000`) |
+| `--radius` | coverage radius in world units (default: `125`, or the layout's own) |
+| `--world` | map width in world units (default: `1000`, or the layout's own) |
+| `--layout PATH` | solve the hand-placed clients and APs in this JSON layout instead of generating one |
+| `--save PATH` | write the layout as JSON after solving (the chosen APs are printed, not saved) |
 | `--algo` | `greedy` (default), `local`, or `exact` |
 | `--exact-limit-ms` | time budget for `--algo exact`; stops early and labels the run unproven |
-| `-o, --out` | output PNG path (default: `<algo>-n<n>k<k>seed<seed>r<radius>.png`) |
+| `-o, --out` | output PNG path (default: `<algo>-n<n>k<k>seed<seed>r<radius>.png`, or `<algo>-layout-<file>k<k>r<radius>.png` for `--layout`) |
 | `--gif [PATH]` | also write an animated GIF; without PATH it takes the PNG's stem |
 | `--gif-step-ms` | how long each GIF frame is shown (default: `3000`, i.e. 3 s) |
+
+## Placing layouts by hand
+
+`wifi-gui` is an editor for layouts that a generator cannot produce, such as clients on the
+rooms of a floor plan:
+
+```sh
+uv run wifi-gui --image floorplan.png      # or: uv run wifi-gui plan.json
+```
+
+`examples/sjsu.json` is a worked example: 95 clients and 24 candidate APs placed on
+`examples/sjsu-map.png`, a map of San José State's campus.
+
+```sh
+uv run wifi-gui examples/sjsu.json
+uv run wifi --layout examples/sjsu.json -o sjsu.png
+```
+
+| Input | Effect |
+| --- | --- |
+| Click (Clients mode, key `1`) | place a client |
+| Click (APs mode, key `2`) | place a candidate AP (placing one on a client is fine; in this mode the click places the AP rather than grabbing the client) |
+| Drag a marker | move it |
+| Right-click a marker | delete it |
+| Move the pointer | preview the AP radius at that spot |
+| `Radius` slider | coverage radius, redrawn on every AP |
+| `k` spinbox | how many APs the solver may pick |
+| Wheel | zoom the map around the pointer |
+| `Image…` | swap in a map image; existing markers are rescaled with it |
+| `Open` / `Save` | load or write the layout JSON (`Ctrl-O` / `Ctrl-S`) |
+| `Solve` | run the greedy solver on the layout and show the rendered result (`Ctrl-Return`) |
+| `Solve exact` | same, with the exhaustive solver; asks first because it scores every subset of candidate APs |
+
+The image covers the map's world square, so the world side is the image's longer side and the
+positions survive any later rescale of the image.
+
+`Save` writes a layout file that `wifi --layout` reads back:
+
+```json
+{
+  "version": 1,
+  "world": 800.0,
+  "radius": 100.0,
+  "k": 2,
+  "background": {"path": "floorplan.png", "x0": 0.0, "y0": 0.0, "x1": 800.0, "y1": 800.0},
+  "clients": [
+    [120.0, 160.0],
+    [160.0, 240.0]
+  ],
+  "aps": [
+    [176.0, 256.0],
+    [576.0, 560.0]
+  ]
+}
+```
+
+| Key | Meaning |
+| --- | --- |
+| `version` | layout format version; currently `1` |
+| `world` | side of the square map in world units |
+| `radius` | default coverage radius |
+| `k` | default number of APs to place (`-k` overrides it) |
+| `background` | optional map image, drawn on the rendered PNG too; `path` is relative to the layout file |
+| `clients`, `aps` | `[x, y]` positions in world units; every AP is a candidate |
+
+A layout holds inputs only. Neither `Save` nor `wifi --save` records the solver's answer, so
+reopening a solved layout and editing it never picks up a stale result; the choice is
+printed by the solver and drawn into the PNG.
+
+Solving a layout from the shell works the same as solving a generated one:
+
+```sh
+uv run wifi --layout plan.json --algo local -o plan.png          # default k and radius from the file
+uv run wifi --layout plan.json --k 3 --radius 60 --save copy.json
+uv run wifi -n 30 -k 3 --save generated.json                     # a generated layout saves the same way
+```
+
+An AP placed outside the map reaches only clients inside it: the map edge acts as a wall.
+Clients that no AP can reach are dropped from the instance, as for generated layouts.
 
 ## Animating the search
 
@@ -111,4 +198,5 @@ Each case is small enough for the exhaustive search to finish. `tests/test_wifi.
 
 ```sh
 uv run pytest
+uv run pytest -k "not bench"   # skip the slow benchmark comparison
 ```

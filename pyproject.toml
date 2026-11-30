@@ -6,10 +6,13 @@ requires-python = ">=3.11"
 dependencies = ["pillow>=10"]
 
 [project.optional-dependencies]
+# The editor uses tkinter, which comes with CPython but not with every distro package.
+gui = []
 dev = ["pytest>=8"]
 
 [project.scripts]
 wifi = "wifi.__main__:main"
+wifi-gui = "wifi.gui:main"
 
 [build-system]
 requires = ["hatchling"]

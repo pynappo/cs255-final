@@ -2,6 +2,8 @@
 __pycache__/
 *.pyc
 *.png
+# Example layouts ship their map images.
+!examples/*.png
 *.gif
 .pytest_cache/
 demo/out/
