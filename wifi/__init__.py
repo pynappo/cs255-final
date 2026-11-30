@@ -1,6 +1,6 @@
 """Wi-Fi maximum-k-coverage: generator, solvers and renderer.
 
-Given a layout of clients and candidate access-point sites, pick the K sites that serve
+Given a layout of clients and candidate access-point aps, pick the K aps that serve
 the most clients and draw the result.
 """
 

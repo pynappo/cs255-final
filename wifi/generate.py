@@ -1,7 +1,7 @@
 """Layout generation and encoding into a maximum-k-coverage instance.
 
-Clients and candidate sites are placed on independent jittered lattices, then encoded
-so that every client reachable from some site is numbered densely for the solvers.
+Clients and candidate aps are placed on independent jittered lattices, then encoded
+so that every client reachable from some ap is numbered densely for the solvers.
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ import math
 
 import random
 
-from .types import CandidateSite, Instance
+from .types import AP, Instance
 
 DEFAULT_WORLD = 1000.0
 DEFAULT_RADIUS = 125.0
@@ -35,23 +35,24 @@ def generate_instance(
     n: int,
     k: int,
     seed: int,
-    sites: int | None = None,
+    aps: int | None = None,
     radius: float = DEFAULT_RADIUS,
     world: float = DEFAULT_WORLD,
 ) -> Instance:
     """Produces a Wi-Fi layout and encodes it as a maximum-k-coverage instance.
 
-    `n` is the client count and `sites` the candidate count (defaults to `n`).
+    `n` is the client count and `aps` the number of candidate AP locations `m`
+    (defaults to `n`). The AP lattice is ceil(sqrt(m)) square, one AP per cell.
     """
     client_count = max(1, int(n))
-    site_count = max(1, int(n if sites is None else sites))
+    ap_count = max(1, int(n if aps is None else aps))
     clients_x, clients_y = jittered_lattice(client_count, world, seed)
-    cand_x, cand_y = jittered_lattice(site_count, world, seed ^ SECOND_SEED)
+    cand_x, cand_y = jittered_lattice(ap_count, world, seed ^ SECOND_SEED)
 
     r2 = radius * radius
     served = [False] * client_count
-    candidates: list[CandidateSite] = []
-    for s in range(site_count):
+    candidates: list[AP] = []
+    for s in range(ap_count):
         ids: list[int] = []
         cx, cy = cand_x[s], cand_y[s]
         for c in range(client_count):
@@ -60,11 +61,11 @@ def generate_instance(
             if dx * dx + dy * dy <= r2:
                 ids.append(c)
                 served[c] = True
-        candidates.append(CandidateSite(s, cx, cy, ids))
+        candidates.append(AP(s, cx, cy, ids))
 
     return encode_instance(
         seed=seed,
-        k=min(max(1, int(k)), site_count),
+        k=min(max(1, int(k)), ap_count),
         clients_x=clients_x,
         clients_y=clients_y,
         candidates=candidates,
@@ -74,7 +75,7 @@ def generate_instance(
     )
 
 
-def compact_universe(served: list[bool], ids: list[int], candidates: list[CandidateSite]):
+def compact_universe(served: list[bool], ids: list[int], candidates: list[AP]):
     """Dense ids for clients served by `ids`; positions[client] is -1 when unserved."""
     positions = [-1] * len(served)
     size = 0
@@ -92,15 +93,15 @@ def encode_instance(
     k: int,
     clients_x: list[float],
     clients_y: list[float],
-    candidates: list[CandidateSite],
+    candidates: list[AP],
     served: list[bool],
     radius: float,
     world: float = DEFAULT_WORLD,
 ) -> Instance:
-    """Compacts clients to the universe reachable from non-empty sites and builds CSR rows."""
+    """Compacts clients to the universe reachable from non-empty aps and builds CSR rows."""
     client_count = len(clients_x)
-    site_count = len(candidates)
-    # Sites that serve nobody are never worth choosing; keep their ids so sites[id] still
+    ap_count = len(candidates)
+    # APs that serve nobody are never worth choosing; keep their ids so aps[id] still
     # lines up with `candidates`.
     non_empty = [s.id for s in candidates if s.clients]
     positions, universe = compact_universe(served, non_empty, candidates)
@@ -113,8 +114,8 @@ def encode_instance(
             remap_y[p] = clients_y[c]
 
     sizes = {sid: len(candidates[sid].clients) for sid in non_empty}
-    sites = [
-        CandidateSite(
+    aps = [
+        AP(
             s.id,
             s.x,
             s.y,
@@ -125,47 +126,47 @@ def encode_instance(
 
     offset = [0] * (len(non_empty) + 1)
     for i, sid in enumerate(non_empty):
-        offset[i + 1] = offset[i] + len(sites[sid].clients)
-    sites_sorted = [0] * offset[-1]
+        offset[i + 1] = offset[i] + len(aps[sid].clients)
+    aps_sorted = [0] * offset[-1]
     for i, sid in enumerate(non_empty):
-        sites_sorted[offset[i] : offset[i] + len(sites[sid].clients)] = sites[sid].clients
+        aps_sorted[offset[i] : offset[i] + len(aps[sid].clients)] = aps[sid].clients
 
-    kk = min(k, max(1, site_count))
+    kk = min(k, max(1, ap_count))
     inst = Instance(
         seed=seed,
-        n=site_count,
+        n=ap_count,
         k=kk,
         radius=radius,
         world=world,
         universe_size=universe,
         clients_x=remap_x,
         clients_y=remap_y,
-        sites=sites,
-        sites_sorted=sites_sorted,
+        aps=aps,
+        aps_sorted=aps_sorted,
         offset=offset,
         non_empty=non_empty,
     )
-    inst.needs_more_than_k = greedy_facility_count(offset, sites_sorted, kk) < 0
+    inst.needs_more_than_k = greedy_facility_count(offset, aps_sorted, kk) < 0
     inst.budget = coverage_budget(inst)
     inst.lower_bound = min(inst.budget[kk], lower_bound_coverage(inst))
     return inst
 
 
-def greedy_facility_count(offset: list[int], sites_sorted: list[int], k: int) -> int:
-    """Sites greedy needs for full coverage, or -1 if k are not enough."""
+def greedy_facility_count(offset: list[int], aps_sorted: list[int], k: int) -> int:
+    """APs greedy needs for full coverage, or -1 if k are not enough."""
     universe = offset[-1] if offset else 0
     covered = bytearray(universe)
     covered_count = 0
     used = 0
     rows = len(offset) - 1
-    # ids in `sites_sorted` are dense client ids; they index the bit array directly.
+    # ids in `aps_sorted` are dense client ids; they index the bit array directly.
     while covered_count < universe and used <= k:
         best = -1
         best_gain = 0
         for s in range(rows):
             gain = 0
             for p in range(offset[s], offset[s + 1]):
-                b = sites_sorted[p]
+                b = aps_sorted[p]
                 if not covered[b >> 3] & (1 << (b & 7)):
                     gain += 1
             if gain > best_gain:
@@ -174,7 +175,7 @@ def greedy_facility_count(offset: list[int], sites_sorted: list[int], k: int) ->
         if best < 0:
             return -1
         for p in range(offset[best], offset[best + 1]):
-            b = sites_sorted[p]
+            b = aps_sorted[p]
             covered[b >> 3] |= 1 << (b & 7)
         covered_count += best_gain
         used += 1
@@ -182,12 +183,12 @@ def greedy_facility_count(offset: list[int], sites_sorted: list[int], k: int) ->
 
 
 def coverage_budget(inst: Instance) -> list[int]:
-    """Upper bound per budget t: each client takes min(1, t / sites in range)."""
+    """Upper bound per budget t: each client takes min(1, t / aps in range)."""
     radius_sq = inst.radius * inst.radius
     budget = [0] * (inst.k + 1)
-    sx = [0.0] * len(inst.sites)
-    sy = [0.0] * len(inst.sites)
-    for s in inst.sites:
+    sx = [0.0] * len(inst.aps)
+    sy = [0.0] * len(inst.aps)
+    for s in inst.aps:
         sx[s.id] = s.x
         sy[s.id] = s.y
     for c in range(inst.universe_size):
@@ -206,8 +207,8 @@ def coverage_budget(inst: Instance) -> list[int]:
 
 
 def lower_bound_coverage(inst: Instance) -> int:
-    """The best single site is a guaranteed floor on the optimum."""
+    """The best single ap is a guaranteed floor on the optimum."""
     if inst.universe_size == 0:
         return 0
-    best = max((len(s.clients) for s in inst.sites), default=0)
+    best = max((len(s.clients) for s in inst.aps), default=0)
     return min(best, inst.universe_size)

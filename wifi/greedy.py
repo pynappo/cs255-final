@@ -40,7 +40,7 @@ class CoverageSet:
 
 
 def coverage_of(inst: Instance, chosen) -> int:
-    """Clients covered by a set of site ids."""
+    """Clients covered by a set of ap ids."""
     row_of = [-1] * inst.n
     for i, sid in enumerate(inst.non_empty):
         row_of[sid] = i
@@ -48,12 +48,12 @@ def coverage_of(inst: Instance, chosen) -> int:
     for sid in chosen:
         row = row_of[sid]
         if row >= 0:
-            cov.add_range(inst.sites_sorted, inst.offset[row], inst.offset[row + 1])
+            cov.add_range(inst.aps_sorted, inst.offset[row], inst.offset[row + 1])
     return cov.count
 
 
 def greedy_solve(inst: Instance, k: int | None = None) -> GreedyResult:
-    """Repeatedly add the site serving the most still-uncovered clients.
+    """Repeatedly add the ap serving the most still-uncovered clients.
 
     Matches the 1 - (1 - 1/k)^k >= 1 - 1/e guarantee and is optimal when k = 1.
     """
@@ -69,7 +69,7 @@ def greedy_solve(inst: Instance, k: int | None = None) -> GreedyResult:
         for s in range(rows):
             if inst.non_empty[s] in chosen:
                 continue
-            gain = cov.gain_range(inst.sites_sorted, inst.offset[s], inst.offset[s + 1])
+            gain = cov.gain_range(inst.aps_sorted, inst.offset[s], inst.offset[s + 1])
             if gain > best_gain:
                 best_gain, best, tied = gain, s, 1
             elif gain == best_gain and gain > 0:
@@ -77,7 +77,7 @@ def greedy_solve(inst: Instance, k: int | None = None) -> GreedyResult:
         if best < 0 or best_gain == 0:
             break
         remaining_before = inst.universe_size - coverage_of(inst, chosen)
-        cov.add_range(inst.sites_sorted, inst.offset[best], inst.offset[best + 1])
+        cov.add_range(inst.aps_sorted, inst.offset[best], inst.offset[best + 1])
         sid = inst.non_empty[best]
         chosen.append(sid)
         steps.append(GreedyStep(sid, best_gain, remaining_before, tied))
@@ -87,7 +87,7 @@ def greedy_solve(inst: Instance, k: int | None = None) -> GreedyResult:
 def local_search_solve(
     inst: Instance, k: int | None = None, start_from: list[int] | None = None
 ) -> tuple[list[int], int]:
-    """First-improvement 1-swap search from greedy; returns (site ids, covered)."""
+    """First-improvement 1-swap search from greedy; returns (ap ids, covered)."""
     chosen, covered, _ = local_search_steps(inst, k, start_from)
     return chosen, covered
 
@@ -97,7 +97,7 @@ def local_search_steps(
 ) -> tuple[list[int], int, list[dict]]:
     """Same search, also returning every swap it made so a caller can replay it.
 
-    Each entry is ``{"out": site id dropped, "in": site id added, "before"/"after":
+    Each entry is ``{"out": ap id dropped, "in": ap id added, "before"/"after":
     covered counts}``. The starting selection is greedy's, so replaying means starting
     from ``greedy_solve(inst, k).chosen`` and applying each swap in order.
     """

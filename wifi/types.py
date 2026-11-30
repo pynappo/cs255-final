@@ -6,8 +6,8 @@ from dataclasses import dataclass, field
 
 
 @dataclass(frozen=True)
-class CandidateSite:
-    """A candidate access-point site and the dense client ids it serves."""
+class AP:
+    """A candidate access-point ap and the dense client ids it serves."""
 
     id: int
     x: float
@@ -18,25 +18,25 @@ class CandidateSite:
 @dataclass
 class Instance:
     seed: int
-    #: Number of candidate sites (``len(sites)``); solvers index by this.
+    #: Number of candidate aps (``len(aps)``); solvers index by this.
     n: int
     k: int
     radius: float
     world: float
-    #: Clients reachable from at least one candidate site.
+    #: Clients reachable from at least one candidate ap.
     universe_size: int
     clients_x: list[float]
     clients_y: list[float]
-    sites: list[CandidateSite]
-    #: Client ids grouped by site, in ``non_empty`` order (CSR rows).
-    sites_sorted: list[int]
-    #: offset[i]..offset[i+1] is row i of ``sites_sorted``.
+    aps: list[AP]
+    #: Client ids grouped by ap, in ``non_empty`` order (CSR rows).
+    aps_sorted: list[int]
+    #: offset[i]..offset[i+1] is row i of ``aps_sorted``.
     offset: list[int]
     #: Site ids that serve at least one client, in id order (CSR row order).
     non_empty: list[int]
-    #: When a site serves no reachable client its row is empty.
+    #: When a ap serves no reachable client its row is empty.
     budget: list[int] = field(default_factory=list)
-    #: True if no set of <= k sites can serve every reachable client.
+    #: True if no set of <= k aps can serve every reachable client.
     needs_more_than_k: bool = False
     #: Lower bound on the optimum.
     lower_bound: int = 0
@@ -44,7 +44,7 @@ class Instance:
 
 @dataclass
 class GreedyStep:
-    site: int
+    ap: int
     gain: int
     remaining_before: int
     tied: int

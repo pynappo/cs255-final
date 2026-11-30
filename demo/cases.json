@@ -8,17 +8,17 @@
     "greedy": 23,
     "local": 27,
     "exact": 27,
-    "local_sites": [
+    "kind": "improvement",
+    "local_aps": [
       1,
       10,
       25
     ],
-    "exact_sites": [
+    "exact_aps": [
       1,
       10,
       25
-    ],
-    "kind": "improvement"
+    ]
   },
   {
     "n": 40,
@@ -29,19 +29,19 @@
     "greedy": 32,
     "local": 33,
     "exact": 36,
-    "local_sites": [
+    "kind": "gap",
+    "local_aps": [
       3,
       7,
       19,
       29
     ],
-    "exact_sites": [
+    "exact_aps": [
       8,
       12,
       26,
       29
-    ],
-    "kind": "gap"
+    ]
   },
   {
     "n": 52,
@@ -52,16 +52,16 @@
     "greedy": 41,
     "local": 43,
     "exact": 47,
-    "local_sites": [
+    "kind": "gap",
+    "local_aps": [
       4,
       25,
       38
     ],
-    "exact_sites": [
+    "exact_aps": [
       10,
       22,
       42
-    ],
-    "kind": "gap"
+    ]
   }
 ]

@@ -34,7 +34,7 @@ def exact_solve(
     time_limit_ms: float | None = None,
     on_improvement=None,
 ) -> ExactResult:
-    """Scores every k-subset of the non-empty sites and returns the best one.
+    """Scores every k-subset of the non-empty aps and returns the best one.
 
     Subsets are scored with the heuristics' own coverage routine. If `time_limit_ms`
     elapses the scan stops and the best subset so far is returned with
@@ -45,11 +45,11 @@ def exact_solve(
     the search.
     """
     started = time.perf_counter()
-    sites = list(inst.non_empty)
-    num_sites = len(sites)
-    target = max(1, min(inst.k if k is None else k, max(1, num_sites)))
+    aps = list(inst.non_empty)
+    num_aps = len(aps)
+    target = max(1, min(inst.k if k is None else k, max(1, num_aps)))
     deadline = None if time_limit_ms is None else started + time_limit_ms / 1000.0
-    row_of = {sid: i for i, sid in enumerate(sites)}
+    row_of = {sid: i for i, sid in enumerate(aps)}
 
     picked: list[int] = []
     evaluated = 0
@@ -61,7 +61,7 @@ def exact_solve(
         cov = CoverageSet(inst.universe_size)
         for sid in picked:
             row = row_of[sid]
-            cov.add_range(inst.sites_sorted, inst.offset[row], inst.offset[row + 1])
+            cov.add_range(inst.aps_sorted, inst.offset[row], inst.offset[row + 1])
         return cov.count
 
     def visit(start: int) -> None:
@@ -79,16 +79,16 @@ def exact_solve(
                 if on_improvement is not None:
                     on_improvement(evaluated, work_total, picked, value)
             return
-        if num_sites - start < target - len(picked):
+        if num_aps - start < target - len(picked):
             return
-        for i in range(start, num_sites):
-            picked.append(sites[i])
+        for i in range(start, num_aps):
+            picked.append(aps[i])
             visit(i + 1)
             picked.pop()
             if stopped:
                 return
 
-    work = combinations_up_to(num_sites, target)
+    work = combinations_up_to(num_aps, target)
     # Bound before the scan so the improvement callback can report its position.
     work_total = work
     visit(0)

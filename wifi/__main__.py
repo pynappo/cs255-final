@@ -26,8 +26,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         description="Greedy maximum-coverage placement for a generated Wi-Fi layout.",
     )
     p.add_argument("-n", "--n", type=int, required=True, help="number of clients")
-    p.add_argument("-k", "--k", type=int, required=True, help="number of sites to place")
-    p.add_argument("--sites", type=int, default=None, help="candidate sites (default: n)")
+    p.add_argument("-k", "--k", type=int, required=True, help="number of APs to place")
+    p.add_argument(
+        "-m",
+        "--m",
+        type=int,
+        default=None,
+        help="candidate AP locations to choose from (default: n)",
+    )
     p.add_argument("--seed", type=int, default=0, help="layout seed (default: 0)")
     p.add_argument("--radius", type=float, default=DEFAULT_RADIUS, help="coverage radius")
     p.add_argument("--world", type=float, default=DEFAULT_WORLD, help="map width in world units")
@@ -35,7 +41,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--algo",
         choices=sorted(_COLORS),
         default="greedy",
-        help="which solver's sites to draw (default: greedy)",
+        help="which solver's aps to draw (default: greedy)",
     )
     p.add_argument(
         "--exact-limit-ms",
@@ -68,17 +74,25 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    locations = args.n if args.m is None else args.m
+    if locations < args.k:
+        print(
+            f"error: m ({locations}) must be at least k ({args.k}): "
+            f"cannot place {args.k} APs in {locations} candidate locations",
+            file=sys.stderr,
+        )
+        return 2
     inst = generate_instance(
         n=args.n,
         k=args.k,
         seed=args.seed,
-        sites=args.sites,
+        aps=args.m,
         radius=args.radius,
         world=args.world,
     )
 
     if inst.universe_size == 0:
-        print("no client is within reach of any candidate site", file=sys.stderr)
+        print("no client is within reach of any candidate ap", file=sys.stderr)
         return 1
 
     greedy = greedy_solve(inst)
@@ -114,7 +128,7 @@ def main(argv: list[str] | None = None) -> int:
         gif_path = args.gif
 
     render_png(inst, plan, png_path, caption=note)
-    print(f"{plan.label}: {plan.covered}/{inst.universe_size} clients  sites {plan.chosen}")
+    print(f"{plan.label}: {plan.covered}/{inst.universe_size} clients  APs {plan.chosen}")
     print(f"wrote {png_path}")
 
     if gif_path:
@@ -124,14 +138,14 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def _greedy_frames(inst, greedy, plan: Plan) -> list[tuple[Plan, int | None, str]]:
-    """One frame per greedy step: the sites chosen so far, with the newest ringed."""
+    """One frame per greedy step: the aps chosen so far, with the newest ringed."""
     frames: list[tuple[Plan, int | None, str]] = []
     so_far: list[int] = []
     for i, step in enumerate(greedy.steps, start=1):
-        so_far.append(step.site)
+        so_far.append(step.ap)
         covered = coverage_of(inst, so_far)
-        title = f"Greedy step {i} of {len(greedy.steps)}: site {step.site}, +{step.gain} clients → {covered} covered"
-        frames.append((Plan(plan.label, list(so_far), covered, plan.color), step.site, title))
+        title = f"Greedy step {i} of {len(greedy.steps)}: ap {step.ap}, +{step.gain} clients → {covered} covered"
+        frames.append((Plan(plan.label, list(so_far), covered, plan.color), step.ap, title))
     if not frames:
         frames.append((plan, None, plan.label))
     return frames
@@ -153,7 +167,7 @@ def _local_frames(inst, greedy, swaps: list[dict], plan: Plan) -> list[tuple[Pla
     for i, swap in enumerate(swaps, start=1):
         current = [s for s in current if s != swap["out"]] + [swap["in"]]
         title = (
-            f"Local search swap {i} of {len(swaps)}: site {swap['out']} → {swap['in']}, "
+            f"Local search swap {i} of {len(swaps)}: ap {swap['out']} → {swap['in']}, "
             f"{swap['before']} → {swap['after']} covered"
         )
         frames.append((Plan(plan.label, list(current), swap["after"], plan.color), swap["in"], title))
@@ -161,19 +175,19 @@ def _local_frames(inst, greedy, swaps: list[dict], plan: Plan) -> list[tuple[Pla
 
 
 def _exact_frames(inst, exact, hits: list[dict], plan: Plan) -> list[tuple[Plan, int | None, str]]:
-    """One frame per improving subset, starting from no sites chosen.
+    """One frame per improving subset, starting from no aps chosen.
 
     If the optimum was found before the last subset, a closing frame restates it with the
     running subset counter, so the gif does not end on a stale intermediate answer.
     """
     frames: list[tuple[Plan, int | None, str]] = [
-        (Plan(plan.label, [], 0, plan.color), None, f"No sites chosen, 0 covered (0/{exact.work} subsets)")
+        (Plan(plan.label, [], 0, plan.color), None, f"No aps chosen, 0 covered (0/{exact.work} subsets)")
     ]
     for hit in hits:
         n = len(hit["chosen"])
         title = (
             f"Exact search: {hit['index']}/{hit['total']} subsets"
-            f"  ·  new best {hit['covered']} covered with {n} site{'s' if n != 1 else ''}"
+            f"  ·  new best {hit['covered']} covered with {n} ap{'s' if n != 1 else ''}"
         )
         frames.append((Plan(plan.label, hit["chosen"], hit["covered"], plan.color), None, title))
     last = hits[-1]["index"] if hits else 0

@@ -16,10 +16,10 @@ def test_instance_uses_both_lattices():
     inst = generate_instance(n=4, k=1, seed=4, radius=400)
     cx, cy = jittered_lattice(4, 1000.0, 4)
     sx, sy = jittered_lattice(4, 1000.0, 4 ^ SECOND_SEED)
-    # Only clients reachable from some site survive encoding, so compare as point sets.
+    # Only clients reachable from some ap survive encoding, so compare as point sets.
     kept = set(zip(inst.clients_x, inst.clients_y))
     assert kept <= set(zip(cx, cy)) and kept
-    assert [(s.x, s.y) for s in inst.sites] == list(zip(sx, sy))
+    assert [(s.x, s.y) for s in inst.aps] == list(zip(sx, sy))
 
 
 @dataclass
@@ -89,14 +89,14 @@ def test_candidates_independent_of_clients():
     inst = generate_instance(n=60, k=2, seed=9, radius=100)
     # Independent lattices: no candidate sits at a client position by construction.
     pairs = {(round(x, 6), round(y, 6)) for x, y in zip(inst.clients_x, inst.clients_y)}
-    assert all((round(s.x, 6), round(s.y, 6)) not in pairs for s in inst.sites)
+    assert all((round(s.x, 6), round(s.y, 6)) not in pairs for s in inst.aps)
 
 
 def test_selected_discs_contain_their_clients():
     r = 150
     inst = generate_instance(n=80, k=5, seed=3, radius=r)
     for sid in greedy_solve(inst).chosen:
-        s = inst.sites[sid]
+        s = inst.aps[sid]
         for c in s.clients:
             d = ((inst.clients_x[c] - s.x) ** 2 + (inst.clients_y[c] - s.y) ** 2) ** 0.5
             assert d <= r
@@ -108,7 +108,7 @@ def test_unserved_clients_are_dropped():
     assert len(inst.clients_x) == inst.universe_size
 
 
-def test_k_is_capped_at_site_count():
+def test_k_is_capped_at_ap_count():
     assert generate_instance(n=10, k=99, seed=1).k == 10
 
 
@@ -145,17 +145,17 @@ def test_timed_out_exact_is_labelled_unproven():
     assert "not proven" in ex.label
 
 
-def test_sites_above_n_greedy_keeps_going():
+def test_aps_above_n_greedy_keeps_going():
     # More candidates than clients: every client ends up served, and greedy stops at the
-    # universe instead of raising on empty site rows.
-    inst = generate_instance(n=37, k=5, seed=99, radius=300, sites=80)
+    # universe instead of raising on empty ap rows.
+    inst = generate_instance(n=37, k=5, seed=99, radius=300, aps=80)
     g = greedy_solve(inst)
     assert g.covered <= inst.universe_size
     if inst.universe_size == 0:
         return
     assert len(g.chosen) <= 5
-    # Every chosen site must actually have contributed clients.
-    assert all(inst.sites[sid].clients for sid in g.chosen)
+    # Every chosen ap must actually have contributed clients.
+    assert all(inst.aps[sid].clients for sid in g.chosen)
 
 
 def test_exact_never_worse_than_heuristics():
@@ -180,7 +180,7 @@ def test_second_seed_is_pinned():
 def test_render_marks_covered_and_uncovered_clients(tmp_path):
     # A layout where the budget cannot reach every client, so both kinds of dot appear.
     inst = generate_instance(n=32, k=3, seed=51, radius=250)
-    # Every client is reachable by some candidate, but the 3-site budget cannot serve
+    # Every client is reachable by some candidate, but the 3-AP budget cannot serve
     # them all, so both dot styles appear.
     assert inst.universe_size == 32
     g = greedy_solve(inst)
@@ -203,7 +203,7 @@ def test_uncovered_flag_matches_disc_geometry():
     flags = covered_clients(inst, chosen)
     for i, (cx, cy) in enumerate(zip(inst.clients_x, inst.clients_y)):
         near = any(
-            (cx - inst.sites[s].x) ** 2 + (cy - inst.sites[s].y) ** 2 <= inst.radius**2 for s in chosen
+            (cx - inst.aps[s].x) ** 2 + (cy - inst.aps[s].y) ** 2 <= inst.radius**2 for s in chosen
         )
         assert bool(flags[i]) == near, i
 
@@ -223,7 +223,7 @@ def test_greedy_frames_end_at_greedy_result():
     for n, (plan, changed, title) in enumerate(frames, start=1):
         assert len(plan.chosen) == n
         assert plan.covered == coverage_of(inst, plan.chosen)
-        assert changed == g.steps[n - 1].site
+        assert changed == g.steps[n - 1].ap
         assert f"step {n} of 3" in title
     last = frames[-1][0]
     assert last.chosen == g.chosen and last.covered == g.covered
@@ -376,9 +376,29 @@ def test_readme_comparison_table_numbers():
     for n, k, seed, radius, g_exp, l_exp, e_exp in table:
         inst = generate_instance(n=n, k=k, seed=seed, radius=radius)
         g = greedy_solve(inst).covered
-        _local_sites, l = local_search_solve(inst)
+        _local_aps, l = local_search_solve(inst)
         e = exact_solve(inst)
         assert (g, l, e.covered) == (g_exp, l_exp, e_exp), (n, k, seed, radius)
         assert e.complete, (n, k, seed, radius)
-        # Ties mean equal coverage, not an identical site set, so only counts are compared.
+        # Ties mean equal coverage, not an identical ap set, so only counts are compared.
         assert e.covered >= l >= g
+
+
+def test_m_validation_requires_m_at_least_k(tmp_path, capsys):
+    from wifi.__main__ import main
+
+    rc = main(["-n", "40", "-k", "5", "-m", "4", "-o", str(tmp_path / "x.png")])
+    assert rc == 2
+    err = capsys.readouterr().err
+    assert "must be at least k" in err
+    assert not (tmp_path / "x.png").exists()
+    # m == k is the boundary case and is allowed.
+    assert main(["-n", "40", "-k", "4", "-m", "4", "-o", str(tmp_path / "ok.png")]) == 0
+
+
+def test_m_controls_candidate_locations():
+    inst = generate_instance(n=50, k=3, seed=7, aps=12)
+    assert inst.n == 12
+    assert len(inst.aps) == 12
+    # Default is still one candidate per client.
+    assert generate_instance(n=50, k=3, seed=7).n == 50

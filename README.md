@@ -1,8 +1,8 @@
 # Wi-Fi maximum k-coverage
 
-Generates a Wi-Fi layout of clients and candidate access-point sites, picks the K sites
-that serve the most clients, and writes a PNG with each chosen site's coverage disc,
-numbered sites, and the covered-client count.
+Generates a Wi-Fi layout of clients and candidate access-point (AP) locations, picks the K APs
+that serve the most clients, and writes a PNG with each chosen AP's coverage disc,
+numbered APs, and the covered-client count.
 
 ## Setup
 
@@ -19,8 +19,8 @@ uv run wifi -n N -k K [options] -o out.png
 | Option | Meaning |
 | --- | --- |
 | `-n, --n` | number of clients (required) |
-| `-k, --k` | number of sites to place (required) |
-| `--sites` | candidate sites to choose from (default: `n`) |
+| `-k, --k` | number of APs to place (required) |
+| `-m, --m` | candidate AP locations to choose from (default: `n`; must be >= `k`) |
 | `--seed` | layout seed (default: `0`) |
 | `--radius` | coverage radius in world units (default: `125`) |
 | `--world` | map width in world units (default: `1000`) |
@@ -38,42 +38,42 @@ Greedy on a default-radius layout:
 
 ```sh
 uv run wifi -n 70 -k 3 --seed 4 --radius 220 -o greedy.png
-# Greedy: 40/70 clients  sites [50, 11, 56]
+# Greedy: 40/70 clients  APs [50, 11, 56]
 ```
 
 Greedy plus one-swap local search, which beats plain greedy here:
 
 ```sh
 uv run wifi -n 80 -k 4 --seed 20 --radius 270 --algo local -o local.png
-# Greedy + local search: 66/80 clients  sites [13, 28, 52, 66]
+# Greedy + local search: 66/80 clients  APs [13, 28, 52, 66]
 ```
 
 Exact search on the layout where greedy also happens to be optimal:
 
 ```sh
 uv run wifi -n 100 -k 3 --seed 4 --radius 240 --algo exact -o exact.png
-# Exact: 56/100 clients  sites [24, 58, 73]
+# Exact: 56/100 clients  APs [24, 58, 73]
 ```
 
 A tiny layout solved to proven optimality:
 
 ```sh
 uv run wifi -n 24 -k 4 --seed 4 --radius 200 --algo exact -o tiny.png
-# Exact: 15/24 clients  sites [0, 9, 13, 16]
+# Exact: 15/24 clients  APs [0, 9, 13, 16]
 ```
 
-More candidate sites than clients, so the budget runs out before the map does:
+More candidate AP locations than clients, so the budget runs out before the map does:
 
 ```sh
-uv run wifi -n 37 -k 5 --seed 99 --radius 300 --sites 80 -o dense.png
-# Greedy: 36/37 clients  sites [30, 25, 36, 42, 1]
+uv run wifi -n 37 -k 5 --seed 99 --radius 300 -m 80 -o dense.png
+# Greedy: 36/37 clients  APs [30, 25, 36, 42, 1]
 ```
 
 Bound an exact run that would take minutes, and read the label it prints:
 
 ```sh
 uv run wifi -n 200 -k 6 --seed 4 --algo exact --exact-limit-ms 500 -o partial.png
-# Exact: 45/200 clients  sites [0, 1, 2, 5, 111, 130]
+# Exact: 45/200 clients  APs [0, 1, 2, 5, 111, 130]
 # caption: stopped after 126,976 of 85,010,294,791 subsets — best found, not proven
 ```
 
@@ -81,14 +81,14 @@ Different map size, for a layout in a denser world:
 
 ```sh
 uv run wifi -n 120 -k 6 --seed 123 --radius 175 --world 500 -o small-world.png
-# Greedy: 120/120 clients  sites [49, 79, 96, 13, 9]
+# Greedy: 120/120 clients  APs [49, 79, 96, 13, 9]
 ```
 
 Without `-o`, the image is written to `coverage.png`:
 
 ```sh
 uv run wifi -n 50 -k 3
-# Greedy: 13/50 clients  sites [13, 9, 19]
+# Greedy: 13/50 clients  APs [13, 9, 19]
 ```
 
 ## Animating the search
@@ -98,24 +98,24 @@ Add `--gif NAME.gif` to any command to animate it. Without `--gif`, the PNG is n
 
 ```sh
 uv run wifi -n 28 -k 3 --seed 13 --radius 300 --algo local --gif local.gif -o local.png
-# Greedy + local search: 27/28 clients  sites [1, 10, 25]
+# Greedy + local search: 27/28 clients  APs [1, 10, 25]
 # wrote local.png
 # wrote local.gif (3 frames)
 
 uv run wifi -n 24 -k 4 --seed 4 --radius 200 --algo greedy --gif greedy.gif -o greedy.png
-# Greedy: 15/24 clients  sites [16, 9, 0, 13]
+# Greedy: 15/24 clients  APs [16, 9, 0, 13]
 # wrote greedy.png
 # wrote greedy.gif (4 frames)
 
 uv run wifi -n 24 -k 4 --seed 4 --radius 200 --algo exact --gif exact.gif -o exact.png
-# Exact: 15/24 clients  sites [0, 9, 13, 16]
+# Exact: 15/24 clients  APs [0, 9, 13, 16]
 # wrote exact.png
 # wrote exact.gif (12 frames)
 ```
 
-- Greedy adds a frame per pick; the newest site is ringed.
+- Greedy adds a frame per pick; the newest AP is ringed.
 - Local search starts on greedy's answer, then adds a frame per accepted 1-swap.
-- Exact search starts with no sites chosen, adds a frame per subset that improves the
+- Exact search starts with no APs chosen, adds a frame per subset that improves the
   best so far (captioned with its position, e.g. `Exact search: 1355/12951 subsets`),
   and closes with a frame confirming the enumeration finished. A run cut short by
   `--exact-limit-ms` ends on an "unproven" frame instead.
@@ -141,8 +141,8 @@ on clients covered. Every command takes `uv run wifi <parameters> --algo greedy|
 | `-n 24 -k 4 --seed 4 --radius 200` | 12,951 subsets | 18.2 ms |
 | `-n 100 -k 3 --seed 4 --radius 240` | 166,751 subsets | 705.1 ms |
 
-Exact search enumerates every k-subset, so its cost grows with C(sites, k); the heuristics
-are near-linear in the number of sites. On `-n 200 -k 6` that enumeration is 85 billion
+Exact search enumerates every k-subset, so its cost grows with C(m, k); the heuristics
+are near-linear in the number of AP locations. On `-n 200 -k 6` that enumeration is 85 billion
 subsets, which is why `--exact-limit-ms` exists.
 
 ## Demos: where the heuristics lose

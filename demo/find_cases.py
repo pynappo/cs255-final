@@ -55,8 +55,8 @@ def scan(ns=range(24, 69, 4), ks=(3, 4), seeds=range(0, 60), radii=(150, 200, 25
                         "greedy": g,
                         "local": l,
                         "exact": ex.covered,
-                        "local_sites": local,
-                        "exact_sites": ex.chosen,
+                        "local_aps": local,
+                        "exact_aps": ex.chosen,
                     }
                     # Prefer the strongest demonstrations.
                     if ex.covered > l:

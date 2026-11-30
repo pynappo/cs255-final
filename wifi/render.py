@@ -1,6 +1,6 @@
-"""Draws a solved instance to PNG: grid, coverage discs, numbered sites, coverage text.
+"""Draws a solved instance to PNG: grid, coverage discs, numbered aps, coverage text.
 
-Clients inside a chosen site's disc are drawn bright and every other client dim, so the
+Clients inside a chosen ap's disc are drawn bright and every other client dim, so the
 covered set is visible at a glance.
 """
 
@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw, ImageFont
 from .types import Instance
 
 _PAD = 28
-#: Room on the right for site numbers that sit at the map's edge.
+#: Room on the right for ap numbers that sit at the map's edge.
 _RIGHT_GUTTER = 72
 _CAPTION_PX = 200
 _LEGEND_PX = 260
@@ -21,7 +21,7 @@ _LEGEND_PX = 260
 _LINE_PX = 70
 _GRID_STEP = 100
 
-#: Client colours: pale green where a chosen site covers it, dim blue where not.
+#: Client colours: pale green where a chosen ap covers it, dim blue where not.
 COVERED_CLIENT = (234, 251, 231)
 UNCOVERED_CLIENT = (64, 83, 107)
 #: An uncovered client sits on a thin ring in this colour so it reads against the map.
@@ -32,8 +32,8 @@ UNPICKED_FILL = (26, 36, 51)
 UNPICKED_EDGE = (111, 130, 154)
 
 LEGEND = [
-    ("site (chosen)", "site"),
-    ("site (not chosen)", "unpicked"),
+    ("ap (chosen)", "ap"),
+    ("ap (not chosen)", "unpicked"),
     ("client (covered)", "dot-covered"),
     ("client (uncovered)", "dot-uncovered"),
 ]
@@ -50,10 +50,10 @@ class Plan:
 
 
 def covered_clients(inst: Instance, chosen: list[int]) -> bytearray:
-    """Flags, indexed by client id, that are 1 when a chosen site's disc covers them."""
+    """Flags, indexed by client id, that are 1 when a chosen ap's disc covers them."""
     flags = bytearray(inst.universe_size)
     for sid in chosen:
-        for c in inst.sites[sid].clients:
+        for c in inst.aps[sid].clients:
             flags[c] = 1
     return flags
 
@@ -65,7 +65,7 @@ def render_png(
     caption: str = "",
     width: int = 1600,
 ) -> str:
-    """Renders `inst` with `plan`'s sites and writes a PNG to `out`."""
+    """Renders `inst` with `plan`'s aps and writes a PNG to `out`."""
     img = render_frame(inst, plan, caption=caption, width=width)
     img.save(out)
     return out
@@ -81,7 +81,7 @@ def render_frame(
 ):
     """Builds one frame of the map; the building block shared by PNG and GIF output.
 
-    `changed` is a site id to ring as the step that just happened, and `title` overrides
+    `changed` is a ap id to ring as the step that just happened, and `title` overrides
     the plan label line, so a frame can say "step 2 of 3" instead of a final total.
     """
     # The right gutter reserves room for edge labels, so centring the map needs an equal
@@ -103,13 +103,13 @@ def render_frame(
     covered = covered_clients(inst, plan.chosen)
 
     # Faint disc outlines keep the coverage radius legible without implying coverage.
-    for s in inst.sites:
+    for s in inst.aps:
         x, y = px(s.x, s.y)
         if s.id not in chosen:
             r = inst.radius * scale
             draw.ellipse([x - r, y - r, x + r, y + r], outline=(255, 255, 255, 20), width=1)
 
-    for s in inst.sites:
+    for s in inst.aps:
         x, y = px(s.x, s.y)
         pick = s.id in chosen
         if not pick:
@@ -122,13 +122,13 @@ def render_frame(
             width=3,
         )
         if s.id == changed:
-            # A halo outside the coverage disc marks the site added on this step.
+            # A halo outside the coverage disc marks the ap added on this step.
             draw.ellipse(
                 [x - r - 7, y - r - 7, x + r + 7, y + r + 7], outline=(*plan.color, 255), width=4
             )
 
     _draw_clients(draw, inst, covered, scale)
-    _draw_sites(draw, inst, chosen, plan, px, small, changed)
+    _draw_aps(draw, inst, chosen, plan, px, small, changed)
     _draw_caption(draw, inst, plan, caption, font, small, map_px, title)
     _draw_legend(draw, plan, small, map_px)
     return img
@@ -141,7 +141,7 @@ def render_gif(
     duration_ms: int = 5000,
     width: int = 1600,
 ) -> str:
-    """Writes an animated GIF; each entry is (plan, site to highlight, title line)."""
+    """Writes an animated GIF; each entry is (plan, ap to highlight, title line)."""
     images = [render_frame(inst, plan, width=width, changed=changed, title=title) for plan, changed, title in frames]
     if not images:
         raise ValueError("render_gif needs at least one frame")
@@ -160,7 +160,7 @@ def render_gif(
 
 
 def _diamond(x: float, y: float, r: float) -> list[tuple[float, float]]:
-    """Square rotated 45 degrees: clients are diamonds so they never read as sites."""
+    """Square rotated 45 degrees: clients are diamonds so they never read as aps."""
     return [(x, y - r), (x + r, y), (x, y + r), (x - r, y)]
 
 
@@ -177,11 +177,11 @@ def _draw_clients(draw, inst: Instance, covered: bytearray, scale: float) -> Non
             draw.polygon(_diamond(x, y, r_out), fill=UNCOVERED_CLIENT, outline=UNCOVERED_RING)
 
 
-def _draw_sites(
+def _draw_aps(
     draw, inst: Instance, chosen: set[int], plan: Plan, px, font, changed: int | None = None
 ) -> None:
     """Numbered discs for every candidate, chosen ones filled with the plan colour."""
-    for s in inst.sites:
+    for s in inst.aps:
         x, y = px(s.x, s.y)
         if s.id in chosen:
             draw.ellipse([x - 18, y - 18, x + 18, y + 18], fill=PICKED_EDGE)
@@ -198,7 +198,7 @@ def _draw_caption(
     top = _PAD + map_px + 14
     lines = _wrap(title or (
         f"{plan.label}: {plan.covered} of {inst.universe_size} reachable clients covered"
-        f"  ·  k = {inst.k} of {inst.n} sites  ·  radius {inst.radius:g}  ·  seed {inst.seed}"
+        f"  ·  k = {inst.k} of {inst.n} aps  ·  radius {inst.radius:g}  ·  seed {inst.seed}"
     ))
     y = top
     for line in lines:
@@ -237,7 +237,7 @@ def _draw_legend(draw, plan: Plan, font, map_px: int) -> None:
 
 def _legend_item(draw, x: float, y: float, kind: str, text: str, plan: Plan, font) -> float:
     """Draws one legend entry at (x, y) and returns the x of its right edge."""
-    if kind == "site":
+    if kind == "ap":
         draw.ellipse([x, y - 18, x + 36, y + 18], fill=plan.color, outline=PICKED_EDGE, width=4)
         x += 52
     elif kind == "unpicked":
@@ -258,7 +258,7 @@ def _legend_item(draw, x: float, y: float, kind: str, text: str, plan: Plan, fon
 
 def _draw_grid(draw, inst: Instance, scale: float, px) -> None:
     """Faint sub-grid plus axis labels in world units."""
-    # Axis ticks stay small: at caption size they would collide with the site markers.
+    # Axis ticks stay small: at caption size they would collide with the ap markers.
     small = _font(20)
     left, _top = px(0, 0)
     side = inst.world * scale
@@ -280,7 +280,7 @@ def _font(size: int):
 
 
 def _label(draw, text: int, x: float, y: float, font, halo, ink) -> None:
-    """Draws a site number with a halo so it stays readable over any disc."""
+    """Draws a ap number with a halo so it stays readable over any disc."""
     for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
         draw.text((x + dx, y + dy), str(text), font=font, fill=halo)
     draw.text((x, y), str(text), font=font, fill=ink)
