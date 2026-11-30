@@ -10,8 +10,8 @@ import sys
 
 from .exact import exact_solve
 from .generate import DEFAULT_RADIUS, DEFAULT_WORLD, generate_instance
-from .greedy import greedy_solve, local_search_solve
-from .render import Plan, render_png
+from .greedy import coverage_of, greedy_solve, local_search_steps
+from .render import Plan, render_gif, render_png
 
 _COLORS = {
     "greedy": (64, 196, 255),
@@ -44,6 +44,18 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="time budget for --algo exact; the run is labelled unproven if it stops early",
     )
     p.add_argument("-o", "--out", default="coverage.png", help="output PNG path")
+    p.add_argument(
+        "--gif",
+        default=None,
+        metavar="PATH",
+        help="also write an animated GIF of the search for --algo greedy or local",
+    )
+    p.add_argument(
+        "--gif-step-ms",
+        type=int,
+        default=900,
+        help="how long each GIF frame is shown (default: 900)",
+    )
     return p.parse_args(argv)
 
 
@@ -63,12 +75,15 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     greedy = greedy_solve(inst)
-    local, local_covered = local_search_solve(inst)
+    local, local_covered, swaps = local_search_steps(inst)
     note = ""
+    frames: list[tuple[Plan, int | None, str]] = []
     if args.algo == "greedy":
-        plan = Plan(f"Greedy", greedy.chosen, greedy.covered, _COLORS["greedy"])
+        plan = Plan("Greedy", greedy.chosen, greedy.covered, _COLORS["greedy"])
+        frames = _greedy_frames(inst, greedy, plan)
     elif args.algo == "local":
         plan = Plan("Greedy + local search", local, local_covered, _COLORS["local"])
+        frames = _local_frames(inst, greedy, swaps, plan)
     else:
         exact = exact_solve(inst, time_limit_ms=args.exact_limit_ms)
         plan = Plan("Exact", exact.chosen, exact.covered, _COLORS["exact"])
@@ -77,7 +92,45 @@ def main(argv: list[str] | None = None) -> int:
     render_png(inst, plan, args.out, caption=note)
     print(f"{plan.label}: {plan.covered}/{inst.universe_size} clients  sites {plan.chosen}")
     print(f"wrote {args.out}")
+
+    if args.gif:
+        if args.algo == "exact":
+            print("--gif is only available for --algo greedy or local", file=sys.stderr)
+            return 2
+        render_gif(inst, frames, args.gif, duration_ms=args.gif_step_ms)
+        print(f"wrote {args.gif} ({len(frames)} frames)")
     return 0
+
+
+def _greedy_frames(inst, greedy, plan: Plan) -> list[tuple[Plan, int | None, str]]:
+    """One frame per greedy step: the sites chosen so far, with the newest ringed."""
+    frames: list[tuple[Plan, int | None, str]] = []
+    so_far: list[int] = []
+    for i, step in enumerate(greedy.steps, start=1):
+        so_far.append(step.site)
+        covered = coverage_of(inst, so_far)
+        title = f"Greedy step {i} of {len(greedy.steps)}: site {step.site}, +{step.gain} clients → {covered} covered"
+        frames.append((Plan(plan.label, list(so_far), covered, plan.color), step.site, title))
+    if not frames:
+        frames.append((plan, None, plan.label))
+    return frames
+
+
+def _local_frames(inst, greedy, swaps: list[dict], plan: Plan) -> list[tuple[Plan, int | None, str]]:
+    """Seed with greedy's choices, then one frame per accepted 1-swap."""
+    seed = greedy.chosen
+    if not swaps:
+        return [(plan, None, f"Greedy + local search: no swap improved on greedy's {greedy.covered}")]
+    frames: list[tuple[Plan, int | None, str]] = []
+    current = list(seed)
+    for i, swap in enumerate(swaps, start=1):
+        current = [s for s in current if s != swap["out"]] + [swap["in"]]
+        title = (
+            f"Local search swap {i} of {len(swaps)}: site {swap['out']} → {swap['in']}, "
+            f"{swap['before']} → {swap['after']} covered"
+        )
+        frames.append((Plan(plan.label, list(current), swap["after"], plan.color), swap["in"], title))
+    return frames
 
 
 if __name__ == "__main__":

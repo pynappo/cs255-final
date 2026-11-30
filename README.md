@@ -27,6 +27,8 @@ uv run wifi -n N -k K [options] -o out.png
 | `--algo` | `greedy` (default), `local`, or `exact` |
 | `--exact-limit-ms` | time budget for `--algo exact`; stops early and labels the run unproven |
 | `-o, --out` | output PNG path (default: `coverage.png`) |
+| `--gif` | also write an animated GIF of the search (greedy or local only) |
+| `--gif-step-ms` | how long each GIF frame is shown (default: `900`) |
 
 ## Examples
 
@@ -88,6 +90,26 @@ Without `-o`, the image is written to `coverage.png`:
 uv run wifi -n 50 -k 3
 # Greedy: 13/50 clients  sites [13, 9, 19]
 ```
+
+## Animating the search
+
+`--gif` writes a frame for every step of the run: one per greedy pick, or one per
+accepted 1-swap for local search. The site that changed on that step is ringed and the
+caption reports the running total, so the GIF shows coverage growing.
+
+```sh
+uv run wifi -n 32 -k 3 --seed 51 --radius 250 --algo greedy --gif greedy.gif -o greedy.png
+# Greedy: 18/32 clients  sites [13, 9, 10]
+# wrote greedy.gif (3 frames)
+
+uv run wifi -n 28 -k 3 --seed 13 --radius 300 --algo local --gif local.gif -o local.png
+# Greedy + local search: 27/28 clients  sites [1, 10, 25]
+# wrote local.gif (2 frames)
+```
+
+Local search is seeded with greedy's choices, so its frames replay the swaps greedy
+needed. `--algo exact` has no stepwise order, so `--gif` is refused there (exit code 2)
+while the PNG is still written.
 
 ## Demos: where the heuristics lose
 

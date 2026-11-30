@@ -88,11 +88,25 @@ def local_search_solve(
     inst: Instance, k: int | None = None, start_from: list[int] | None = None
 ) -> tuple[list[int], int]:
     """First-improvement 1-swap search from greedy; returns (site ids, covered)."""
+    chosen, covered, _ = local_search_steps(inst, k, start_from)
+    return chosen, covered
+
+
+def local_search_steps(
+    inst: Instance, k: int | None = None, start_from: list[int] | None = None
+) -> tuple[list[int], int, list[dict]]:
+    """Same search, also returning every swap it made so a caller can replay it.
+
+    Each entry is ``{"out": site id dropped, "in": site id added, "before"/"after":
+    covered counts}``. The starting selection is greedy's, so replaying means starting
+    from ``greedy_solve(inst, k).chosen`` and applying each swap in order.
+    """
     k = inst.k if k is None else k
     start = greedy_solve(inst, k).chosen if start_from is None else start_from
     selected = set(start[:k])
     covered = coverage_of(inst, selected)
     rows = len(inst.offset) - 1
+    swaps: list[dict] = []
     improved = True
     rounds = 0
     while improved and rounds < 50:
@@ -107,6 +121,7 @@ def local_search_solve(
                 trial.append(in_id)
                 value = coverage_of(inst, trial)
                 if value > covered:
+                    swaps.append({"out": out, "in": in_id, "before": covered, "after": value})
                     selected = set(trial)
                     covered = value
                     improved = True
@@ -114,4 +129,4 @@ def local_search_solve(
             if improved:
                 break
     chosen = [s for s in inst.non_empty if s in selected]
-    return chosen, covered
+    return chosen, covered, swaps

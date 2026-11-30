@@ -210,3 +210,69 @@ def test_uncovered_flag_matches_disc_geometry():
 
 def _close(rgb, target, tol=12):
     return all(abs(a - b) <= tol for a, b in zip(rgb, target))
+
+
+def test_greedy_frames_end_at_greedy_result():
+    from wifi.__main__ import _greedy_frames
+    from wifi.render import Plan
+
+    inst = generate_instance(n=32, k=3, seed=51, radius=250)
+    g = greedy_solve(inst)
+    frames = _greedy_frames(inst, g, Plan("Greedy", g.chosen, g.covered, (64, 196, 255)))
+    assert len(frames) == len(g.steps) == 3
+    for n, (plan, changed, title) in enumerate(frames, start=1):
+        assert len(plan.chosen) == n
+        assert plan.covered == coverage_of(inst, plan.chosen)
+        assert changed == g.steps[n - 1].site
+        assert f"step {n} of 3" in title
+    last = frames[-1][0]
+    assert last.chosen == g.chosen and last.covered == g.covered
+
+
+def test_local_frames_replay_the_swaps():
+    from wifi.__main__ import _local_frames
+    from wifi.greedy import local_search_steps
+    from wifi.render import Plan
+
+    inst = generate_instance(n=28, k=3, seed=13, radius=300)
+    g = greedy_solve(inst)
+    local, local_covered, swaps = local_search_steps(inst)
+    frames = _local_frames(inst, g, swaps, Plan("local", local, local_covered, (255, 186, 73)))
+    assert swaps and len(frames) == len(swaps)
+    current = list(g.chosen)
+    for swap, (plan, changed, _title) in zip(swaps, frames):
+        current = [s for s in current if s != swap["out"]] + [swap["in"]]
+        assert sorted(plan.chosen) == sorted(current)
+        assert plan.covered == swap["after"] == coverage_of(inst, plan.chosen)
+        assert changed == swap["in"]
+    assert sorted(frames[-1][0].chosen) == sorted(local)
+    assert frames[-1][0].covered == local_covered == 27
+
+
+def test_gif_roundtrip(tmp_path):
+    from wifi.__main__ import main
+
+    out = tmp_path / "a.gif"
+    png = tmp_path / "a.png"
+    rc = main(["-n", "32", "-k", "3", "--seed", "51", "--radius", "250", "--algo", "greedy", "--gif", str(out), "-o", str(png)])
+    assert rc == 0
+    img = Image.open(out)
+    assert img.format == "GIF"
+    count = 0
+    while True:
+        count += 1
+        try:
+            img.seek(img.tell() + 1)
+        except EOFError:
+            break
+    assert count == 3
+    assert png.exists()
+
+
+def test_gif_rejected_for_exact(tmp_path, capsys):
+    from wifi.__main__ import main
+
+    rc = main(["-n", "24", "-k", "4", "--seed", "4", "--algo", "exact", "--gif", str(tmp_path / "x.gif"), "-o", str(tmp_path / "x.png")])
+    assert rc == 2
+    assert "greedy or local" in capsys.readouterr().err
+    assert not (tmp_path / "x.gif").exists()
