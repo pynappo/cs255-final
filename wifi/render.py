@@ -15,10 +15,14 @@ from .types import Instance
 _PAD = 28
 #: Room on the right for AP numbers that sit at the map's edge.
 _RIGHT_GUTTER = 72
-_CAPTION_PX = 200
-_LEGEND_PX = 260
+#: Space the caption band must always offer, even if nothing is drawn in it.
+_CAPTION_MIN_PX = 200
+#: Room for both legend rows; the first row starts level with the caption band's end.
+_LEGEND_PX = 300
 #: Line advance for the 60 px caption font.
 _LINE_PX = 70
+#: Vertical room the optional note line needs, including its gap above the title.
+_NOTE_PX = 64
 _GRID_STEP = 100
 
 #: Client colours: pale green where a chosen AP covers it, dim blue where not.
@@ -88,7 +92,7 @@ def render_frame(
     # left inset; the content (map plus gutter) is balanced across the image instead.
     map_px = width - 2 * _PAD - _RIGHT_GUTTER
     left = _PAD + _RIGHT_GUTTER // 2
-    height = _PAD + map_px + _CAPTION_PX + _LEGEND_PX + _PAD
+    height = _PAD + map_px + _caption_band(inst, plan, caption, title) + _LEGEND_PX + _PAD
     img = Image.new("RGB", (width, height), (18, 20, 24))
     draw = ImageDraw.Draw(img, "RGBA")
     font = _font(60)
@@ -129,8 +133,9 @@ def render_frame(
 
     _draw_clients(draw, inst, covered, scale)
     _draw_aps(draw, inst, chosen, plan, px, small, changed)
+    band = _caption_band(inst, plan, caption, title)
     _draw_caption(draw, inst, plan, caption, font, small, map_px, title)
-    _draw_legend(draw, plan, small, map_px)
+    _draw_legend(draw, plan, small, map_px, band)
     return img
 
 
@@ -192,19 +197,31 @@ def _draw_aps(
             _label(draw, s.id, x + 17, y - 16, _font(20), halo=(18, 20, 24), ink=(150, 160, 174))
 
 
+def _caption_band(inst: Instance, plan: Plan, caption: str, title: str | None) -> int:
+    """Pixels the caption band needs: one line per wrapped title line, plus the note."""
+    needed = 14 + len(_caption_lines(inst, plan, title)) * _LINE_PX
+    if caption:
+        needed += _NOTE_PX
+    return max(_CAPTION_MIN_PX, needed)
+
+
+def _caption_lines(inst: Instance, plan: Plan, title: str | None) -> list[str]:
+    """The wrapped title line(s) shared by drawing and height reservation."""
+    return _wrap(title or (
+        f"{plan.label}: {plan.covered} of {inst.universe_size} reachable clients covered"
+        f"  ·  k = {inst.k} of {inst.n} APs  ·  radius {inst.radius:g}  ·  seed {inst.seed}"
+    ))
+
+
 def _draw_caption(
     draw, inst: Instance, plan: Plan, caption: str, font, small, map_px: int, title: str | None = None
 ) -> None:
-    top = _PAD + map_px + 14
-    lines = _wrap(title or (
-        f"{plan.label}: {plan.covered} of {inst.universe_size} reachable clients covered"
-        f"  ·  k = {inst.k} of {inst.n} aps  ·  radius {inst.radius:g}  ·  seed {inst.seed}"
-    ))
-    y = top
-    for line in lines:
+    y = _PAD + map_px + 14
+    for line in _caption_lines(inst, plan, title):
         draw.text((_PAD, y), line, font=font, fill=(232, 236, 242))
         y += _LINE_PX
     if caption:
+        # Always on its own line: sharing a line with a wrapped title would overlap it.
         draw.text((_PAD, y + 10), caption, font=small, fill=(150, 156, 166))
 
 
@@ -224,9 +241,9 @@ def _wrap(line: str, limit: int = 52) -> list[str]:
     return out
 
 
-def _draw_legend(draw, plan: Plan, font, map_px: int) -> None:
+def _draw_legend(draw, plan: Plan, font, map_px: int, band: int) -> None:
     """Key for the four marker styles, laid out two per row under the caption."""
-    y = _PAD + map_px + _CAPTION_PX + 14
+    y = _PAD + map_px + band + 14
     legend_font = _font(56)
     per_row = (len(LEGEND) + 1) // 2
     for row, group in enumerate((LEGEND[:per_row], LEGEND[per_row:])):

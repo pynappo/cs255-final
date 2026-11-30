@@ -457,3 +457,72 @@ def test_ap_is_uppercase_in_cli_output(capsys, tmp_path):
     )
     assert "APs [" in out
     assert not re.search(r"(?<![A-Za-z])aps?(?![A-Za-z])", out), out
+
+
+def test_caption_note_does_not_overlap_legend(tmp_path):
+    """The exact 'optimal' note must sit in its own band, clear of the legend rows.
+
+    Regression: with a fixed-height caption band the note was drawn onto the legend's
+    first row. Band detection is restricted to the caption area because map markers are
+    also text-coloured and would otherwise swamp the measurement.
+    """
+    from wifi.render import Plan, _caption_band
+
+    inst = generate_instance(n=24, k=4, seed=4, radius=200)
+    plan = Plan("Exact", [0, 9, 13, 16], 15, (0, 0, 0))
+    out = tmp_path / "exact.png"
+    render_png(inst, plan, str(out), caption="optimal")
+
+    img = Image.open(out).convert("RGB")
+    px = img.load()
+    w, h = img.size
+    # Only look under the map: the caption begins where the note's own band starts.
+    rows = [y for y in range(int(h * 0.78), h) if any(min(px[x, y]) > 110 for x in range(20, 700))]
+    bands, band = [], [rows[0]] if rows else []
+    for a, b in zip(rows, rows[1:]):
+        # A blank gap of 4+ rows ends a band; the note sits only ~8 px above the legend.
+        if b - a <= 3:
+            band.append(b)
+        else:
+            bands.append((band[0], band[-1]))
+            band = [b]
+    if band:
+        bands.append((band[0], band[-1]))
+    bands = [b for b in bands if b[1] - b[0] >= 20]
+
+    # At least three separate text bands: title tail, the note, and the legend rows.
+    # Before the fix the note was drawn onto the legend's first row, merging them.
+    assert len(bands) >= 3, bands
+    gaps = [b[0] - a[1] for a, b in zip(bands, bands[1:])]
+    assert min(gaps) >= 8, (bands, gaps)
+
+
+def test_caption_band_reserves_room_for_the_note():
+    """The band grows by a line for the exact note, so the note never lands on the legend.
+
+    This is the arithmetic the pixel test cannot reach: at 78% of a tall image the note
+    and legend rows are far apart, but with a fixed band height they are painted on the
+    same line.
+    """
+    from wifi.render import LEGEND, Plan, _caption_band
+
+    inst = generate_instance(n=24, k=4, seed=4, radius=200)
+    plan = Plan("Exact", [0, 9, 13, 16], 15, (0, 0, 0))
+    with_note = _caption_band(inst, plan, "optimal", None)
+    without = _caption_band(inst, plan, "", None)
+    assert with_note > without
+    # The note is drawn below the wrapped title and must fit inside the band, before the
+    # legend rows that start at the band's end.
+    lines = len(__import__("wifi.render", fromlist=["_caption_lines"])._caption_lines(inst, plan, None))
+    note_top = 14 + lines * 70 + 10
+    note_bottom = note_top + 40
+    assert note_bottom <= with_note, (note_bottom, with_note)
+
+
+def test_bench_humanises_durations():
+    from demo.bench import human
+
+    assert human(45) == "45 ms"
+    assert human(2_500) == "2 s"
+    assert human(90_000) == "2 minutes"
+    assert human(7.2e6) == "2.0 hours"
