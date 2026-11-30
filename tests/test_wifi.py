@@ -402,3 +402,15 @@ def test_m_controls_candidate_locations():
     assert len(inst.aps) == 12
     # Default is still one candidate per client.
     assert generate_instance(n=50, k=3, seed=7).n == 50
+
+
+def test_bench_reports_exact_only_when_complete():
+    from demo.bench import measure
+
+    row = measure(200, 5, 20)
+    assert row["exact_complete"]
+    assert row["t_exact"] is not None and row["exact"] is not None
+    # A capped run must not report a partial result as an exact answer.
+    capped = measure(200, 12, 200)
+    assert not capped["exact_complete"]
+    assert capped["t_exact"] is None and capped["exact"] is None
