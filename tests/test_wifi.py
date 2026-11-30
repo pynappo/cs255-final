@@ -234,7 +234,8 @@ def test_local_frames_replay_the_swaps():
     from wifi.greedy import local_search_steps
     from wifi.render import Plan
 
-    inst = generate_instance(n=28, k=3, seed=13, radius=300)
+    # A layout local search actually improves on, so there are swaps to replay.
+    inst = generate_instance(n=24, k=4, seed=49, radius=300)
     g = greedy_solve(inst)
     local, local_covered, swaps = local_search_steps(inst)
     frames = _local_frames(inst, g, swaps, Plan("local", local, local_covered, (255, 186, 73)))
@@ -242,7 +243,7 @@ def test_local_frames_replay_the_swaps():
     # Frame 0 is greedy's own answer, with nothing marked as just changed.
     start_plan, start_changed, start_title = frames[0]
     assert sorted(start_plan.chosen) == sorted(g.chosen)
-    assert start_plan.covered == g.covered == 23
+    assert start_plan.covered == g.covered == 20
     assert start_changed is None
     assert start_title == f"Starting point: {g.covered} covered (by initial greedy solution)"
     assert len(frames) == len(swaps) + 1
@@ -253,7 +254,7 @@ def test_local_frames_replay_the_swaps():
         assert plan.covered == swap["after"] == coverage_of(inst, plan.chosen)
         assert changed == swap["in"]
     assert sorted(frames[-1][0].chosen) == sorted(local)
-    assert frames[-1][0].covered == local_covered == 27
+    assert frames[-1][0].covered == local_covered == 24
 
 
 def test_default_output_names(tmp_path, monkeypatch):
@@ -367,10 +368,10 @@ def test_exact_frames_start_empty_and_end_with_completion():
 def test_readme_comparison_table_numbers():
     # The README's algorithm-comparison table; these must stay in sync with it.
     table = [
-        (28, 4, 7, 300, 25, 26, 28),
-        (32, 3, 51, 250, 18, 19, 21),
-        (28, 3, 13, 300, 23, 27, 27),
-        (24, 4, 4, 200, 15, 15, 15),
+        (48, 3, 59, 300, 33, 35, 39),
+        (44, 4, 41, 300, 37, 38, 42),
+        (24, 4, 49, 300, 20, 24, 24),
+        (28, 4, 7, 300, 24, 26, 26),
         (100, 3, 4, 240, 56, 56, 56),
     ]
     for n, k, seed, radius, g_exp, l_exp, e_exp in table:

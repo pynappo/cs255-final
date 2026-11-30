@@ -30,87 +30,26 @@ uv run wifi -n N -k K [options] -o out.png
 | `--gif [PATH]` | also write an animated GIF; without PATH it takes the PNG's stem |
 | `--gif-step-ms` | how long each GIF frame is shown (default: `3000`, i.e. 3 s) |
 
-## Examples
-
-Outputs below are what these commands actually print.
-
-Greedy on a default-radius layout:
-
-```sh
-uv run wifi -n 70 -k 3 --seed 4 --radius 220 -o greedy.png
-# Greedy: 40/70 clients  APs [50, 11, 56]
-```
-
-Greedy plus one-swap local search, which beats plain greedy here:
-
-```sh
-uv run wifi -n 80 -k 4 --seed 20 --radius 270 --algo local -o local.png
-# Greedy + local search: 66/80 clients  APs [13, 28, 52, 66]
-```
-
-Exact search on the layout where greedy also happens to be optimal:
-
-```sh
-uv run wifi -n 100 -k 3 --seed 4 --radius 240 --algo exact -o exact.png
-# Exact: 56/100 clients  APs [24, 58, 73]
-```
-
-A tiny layout solved to proven optimality:
-
-```sh
-uv run wifi -n 24 -k 4 --seed 4 --radius 200 --algo exact -o tiny.png
-# Exact: 15/24 clients  APs [0, 9, 13, 16]
-```
-
-More candidate AP locations than clients, so the budget runs out before the map does:
-
-```sh
-uv run wifi -n 37 -k 5 --seed 99 --radius 300 -m 80 -o dense.png
-# Greedy: 36/37 clients  APs [30, 25, 36, 42, 1]
-```
-
-Bound an exact run that would take minutes, and read the label it prints:
-
-```sh
-uv run wifi -n 200 -k 6 --seed 4 --algo exact --exact-limit-ms 500 -o partial.png
-# Exact: 45/200 clients  APs [0, 1, 2, 5, 111, 130]
-# caption: stopped after 126,976 of 85,010,294,791 subsets — best found, not proven
-```
-
-Different map size, for a layout in a denser world:
-
-```sh
-uv run wifi -n 120 -k 6 --seed 123 --radius 175 --world 500 -o small-world.png
-# Greedy: 120/120 clients  APs [49, 79, 96, 13, 9]
-```
-
-Without `-o`, the image is written to `coverage.png`:
-
-```sh
-uv run wifi -n 50 -k 3
-# Greedy: 13/50 clients  APs [13, 9, 19]
-```
-
 ## Animating the search
 
 Add `--gif NAME.gif` to any command to animate it. Without `--gif`, the PNG is named
 `<algo>-n<n>k<k>seed<seed>r<radius>.png`; without `-o`, the GIF shares that stem.
 
 ```sh
-uv run wifi -n 28 -k 3 --seed 13 --radius 300 --algo local --gif local.gif -o local.png
-# Greedy + local search: 27/28 clients  APs [1, 10, 25]
+uv run wifi -n 24 -k 4 --seed 49 --radius 300 --algo local --gif local.gif -o local.png
+# Greedy + local search: 24/24 clients  APs [2, 4, 17, 19]
 # wrote local.png
 # wrote local.gif (3 frames)
 
 uv run wifi -n 24 -k 4 --seed 4 --radius 200 --algo greedy --gif greedy.gif -o greedy.png
-# Greedy: 15/24 clients  APs [16, 9, 0, 13]
+# Greedy: 15/23 clients  APs [11, 6, 0, 13]
 # wrote greedy.png
 # wrote greedy.gif (4 frames)
 
 uv run wifi -n 24 -k 4 --seed 4 --radius 200 --algo exact --gif exact.gif -o exact.png
-# Exact: 15/24 clients  APs [0, 9, 13, 16]
+# Exact: 15/23 clients  APs [0, 6, 11, 13]
 # wrote exact.png
-# wrote exact.gif (12 frames)
+# wrote exact.gif (11 frames)
 ```
 
 - Greedy adds a frame per pick; the newest AP is ringed.
@@ -124,11 +63,11 @@ uv run wifi -n 24 -k 4 --seed 4 --radius 200 --algo exact --gif exact.gif -o exa
 
 | Problem | Coverage | | | Runtime (ms) | Improvement | |
 | --- | --- | --- | --- | --- | --- | --- |
-| `-n 28 -k 4 --seed 7 --radius 300` | greedy **25** | local **26** | exact **28** | greedy 0.08 / local 0.81 / exact 63.4 | +4.0% | +7.7% |
-| `-n 32 -k 3 --seed 51 --radius 250` | greedy **18** | local **19** | exact **21** | greedy 0.06 / local 0.30 / exact 10.1 | +5.6% | +10.5% |
-| `-n 28 -k 3 --seed 13 --radius 300` | greedy **23** | local **27** | exact **27** | greedy 0.06 / local 0.43 / exact 8.5 | +17.4% | +0.0% |
-| `-n 24 -k 4 --seed 4 --radius 200` | greedy **15** | local **15** | exact **15** | greedy 0.05 / local 0.26 / exact 18.2 | +0.0% | +0.0% |
-| `-n 100 -k 3 --seed 4 --radius 240` | greedy **56** | local **56** | exact **56** | greedy 0.35 / local 2.45 / exact 705.1 | +0.0% | +0.0% |
+| `-n 48 -k 3 --seed 59 --radius 300` | greedy **33** | local **35** | exact **39** | 0.10 / 1.15 / 49.9 | +6.1% | +11.4% |
+| `-n 44 -k 4 --seed 41 --radius 300` | greedy **37** | local **38** | exact **42** | 0.11 / 1.34 / 455.2 | +2.7% | +10.5% |
+| `-n 24 -k 4 --seed 49 --radius 300` | greedy **20** | local **24** | exact **24** | 0.04 / 0.62 / 23.1 | +20.0% | +0.0% |
+| `-n 28 -k 4 --seed 7 --radius 300` | greedy **24** | local **26** | exact **26** | 0.05 / 0.53 / 47.5 | +8.3% | +0.0% |
+| `-n 100 -k 3 --seed 4 --radius 240` | greedy **56** | local **56** | exact **56** | 0.29 / 2.05 / 627.6 | +0.0% | +0.0% |
 
 "Improvement" columns are greedy → greedy + local and greedy + local → exact, both based
 on clients covered. Every command takes `uv run wifi <parameters> --algo greedy|local|exact`.
@@ -161,13 +100,12 @@ uv run python demo/find_cases.py  # re-searches and rewrites demo/cases.json
 
 | Case | Result | Shows |
 | --- | --- | --- |
-| `n=28 k=3 seed=13 r=300` | greedy 23 → local 27 = exact 27 | local search fixes greedy's choice outright |
-| `n=40 k=4 seed=27 r=250` | greedy 32 → local 33 → **exact 36** | both heuristics miss a 3-client gain |
-| `n=52 k=3 seed=47 r=300` | greedy 41 → local 43 → **exact 47** | both heuristics miss a 4-client gain |
+| `n=24 k=4 seed=49 r=300` | greedy 20 → local 24 = exact 24 | local search fixes greedy's choice outright |
+| `n=44 k=4 seed=41 r=300` | greedy 37 → local 38 → **exact 42** | both heuristics miss a 4-client gain |
+| `n=48 k=3 seed=59 r=300` | greedy 33 → local 35 → **exact 39** | both heuristics miss a 4-client gain |
 
-Each case is small enough for the exhaustive search to finish, so the exact number is a
-proven optimum rather than a budget-limited best. `tests/test_wifi.py` re-runs every case
-in `demo/cases.json` and asserts the three numbers.
+Each case is small enough for the exhaustive search to finish. `tests/test_wifi.py` re-runs every case in
+`demo/cases.json` and asserts the three numbers.
 
 ## Tests
 

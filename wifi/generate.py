@@ -18,16 +18,43 @@ DEFAULT_RADIUS = 125.0
 SECOND_SEED = 0x5BD1E995
 
 
+def lattice_shape(size: int) -> tuple[int, int]:
+    """Rows and columns for a lattice of `size` cells, biased to square cells.
+
+    A square lattice of ceil(sqrt(size)) wastes up to 2*sqrt(size) cells, and because
+    cells fill top to bottom those wasted cells leave the bottom of the map empty. Shaping
+    the rectangle to the count fills the map instead. Among shapes that waste no cells the
+    one with cells closest to square wins; when no such shape exists, the shape wasting the
+    fewest cells wins (so primes may end up as a single row rather than a ragged grid).
+    """
+    best = None
+    for rows in range(1, size + 1):
+        cols = math.ceil(size / rows)
+        # Skip shapes whose cells are far from square (a single row has no vertical jitter).
+        if max(rows, cols) > 3 * min(rows, cols):
+            continue
+        waste = rows * cols - size
+        aspect = rows / cols  # cell height / width on a square map
+        score = (waste, abs(math.log(aspect)))
+        if best is None or score < best[0]:
+            best = (score, rows, cols)
+    if best is None:
+        return 1, size
+    _score, rows, cols = best
+    return rows, cols
+
+
 def jittered_lattice(size: int, world: float, seed: int) -> tuple[list[float], list[float]]:
-    """One point per cell of a ceil(sqrt(size)) lattice, jittered inside its cell."""
+    """One point per cell of a rows x cols lattice, jittered inside its cell."""
     rng = random.Random(seed)
-    cells = math.ceil(math.sqrt(size))
-    step = world / cells
+    rows, cols = lattice_shape(size)
+    step_x = world / cols
+    step_y = world / rows
     xs = [0.0] * size
     ys = [0.0] * size
     for i in range(size):
-        xs[i] = (i % cells) * step + rng.random() * step
-        ys[i] = (i // cells) * step + rng.random() * step
+        xs[i] = (i % cols) * step_x + rng.random() * step_x
+        ys[i] = (i // cols) * step_y + rng.random() * step_y
     return xs, ys
 
 

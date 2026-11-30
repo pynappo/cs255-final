@@ -1,67 +1,69 @@
 [
   {
-    "n": 28,
-    "k": 3,
-    "seed": 13,
-    "radius": 300,
-    "universe": 28,
-    "greedy": 23,
-    "local": 27,
-    "exact": 27,
-    "kind": "improvement",
-    "local_aps": [
-      1,
-      10,
-      25
-    ],
-    "exact_aps": [
-      1,
-      10,
-      25
-    ]
-  },
-  {
-    "n": 40,
+    "n": 24,
     "k": 4,
-    "seed": 27,
-    "radius": 250,
-    "universe": 40,
-    "greedy": 32,
-    "local": 33,
-    "exact": 36,
-    "kind": "gap",
+    "seed": 49,
+    "radius": 300,
+    "universe": 24,
+    "greedy": 20,
+    "local": 24,
+    "exact": 24,
     "local_aps": [
-      3,
-      7,
-      19,
-      29
+      2,
+      4,
+      17,
+      19
     ],
     "exact_aps": [
-      8,
-      12,
-      26,
-      29
-    ]
+      2,
+      4,
+      17,
+      19
+    ],
+    "kind": "improvement"
   },
   {
-    "n": 52,
-    "k": 3,
-    "seed": 47,
+    "n": 44,
+    "k": 4,
+    "seed": 41,
     "radius": 300,
-    "universe": 52,
-    "greedy": 41,
-    "local": 43,
-    "exact": 47,
-    "kind": "gap",
+    "universe": 44,
+    "greedy": 37,
+    "local": 38,
+    "exact": 42,
     "local_aps": [
-      4,
-      25,
-      38
+      7,
+      11,
+      26,
+      40
+    ],
+    "exact_aps": [
+      14,
+      19,
+      23,
+      40
+    ],
+    "kind": "gap"
+  },
+  {
+    "n": 48,
+    "k": 3,
+    "seed": 59,
+    "radius": 300,
+    "universe": 48,
+    "greedy": 33,
+    "local": 35,
+    "exact": 39,
+    "local_aps": [
+      10,
+      18,
+      33
     ],
     "exact_aps": [
       10,
-      22,
-      42
-    ]
+      25,
+      40
+    ],
+    "kind": "gap"
   }
 ]
