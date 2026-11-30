@@ -28,10 +28,10 @@ UNPICKED_FILL = (26, 36, 51)
 UNPICKED_EDGE = (111, 130, 154)
 
 LEGEND = [
-    ("chosen site, with its coverage disc", "site"),
-    ("candidate site not chosen", "unpicked"),
-    ("client inside a chosen disc (covered)", "dot-covered"),
-    ("client outside every disc (uncovered)", "dot-uncovered"),
+    ("site (chosen)", "site"),
+    ("site (not chosen)", "unpicked"),
+    ("client (covered)", "dot-covered"),
+    ("client (uncovered)", "dot-uncovered"),
 ]
 
 
